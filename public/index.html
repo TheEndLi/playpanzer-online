@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#0b0d0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Playpanzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;600;700;900&family=Black+Ops+One&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div class="topbar" id="topbar">
+  <div class="lang-switch" id="langSwitch">
+    <button class="lang-btn" data-lang="de">DE</button>
+    <button class="lang-btn" data-lang="en">EN</button>
+    <button class="lang-btn" data-lang="es">ES</button>
+    <button class="lang-btn" data-lang="fr">FR</button>
+  </div>
+  <button class="icon-btn" id="soundToggleTop" title="Sound"><svg viewBox="0 0 24 24" width="1.15em" height="1.15em" style="vertical-align:-0.2em"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+</div>
+
+<div id="hud-btns">
+  <button class="icon-btn" id="soundToggleHud" title="Sound"><svg viewBox="0 0 24 24" width="1.15em" height="1.15em" style="vertical-align:-0.2em"><path d="M3 9h4l6-5v16l-6-5H3z" fill="currentColor"/><path d="M16 8q4 4 0 8" fill="none" stroke="currentColor" stroke-width="2"/></svg></button>
+  <button class="icon-btn" id="pauseBtn">II</button>
+</div>
+
+<div id="menu"></div>
+
+<script src="js/daten.js"></script>
+<script src="js/grafik.js"></script>
+<script src="js/spiel.js"></script>
+<script src="js/bosse.js"></script>
+<script src="js/automat.js"></script>
+<script src="js/konsole.js"></script>
+<script src="js/gegner.js"></script>
+<script src="js/zeichnen.js"></script>
+<script src="js/online.js"></script>
+<script src="js/menue.js"></script>
+<script src="js/fortschritt.js"></script>
+<script src="js/level.js"></script>
+<script src="js/anpassung.js"></script>
+<script src="js/schritte.js"></script>
+<script src="js/ton.js"></script>
+<script src="js/hauptmenue.js"></script>
+<script src="js/konto.js"></script>
+<script src="js/sprachen.js"></script>
+<div id="rotate">Dreh dein Handy quer für mehr Übersicht</div>
+<script src="js/handy.js"></script>
+</body>
+</html>
