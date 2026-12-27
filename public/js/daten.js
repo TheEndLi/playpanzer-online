@@ -3,8 +3,8 @@
 
   const TAU = Math.PI * 2;
   const LT = 3;
-  const WORLD_W = 1800;
-  const WORLD_H = 1200;
+  let WORLD_W = 1800;
+  let WORLD_H = 1200;
   const STORAGE_KEY = 'kettenreaktion_save_v5';
 
   // --- SPRACHEN (DE / EN / ES / FR) ---

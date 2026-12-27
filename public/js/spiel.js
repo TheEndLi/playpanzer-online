@@ -23,7 +23,6 @@
     ensureAudio();
     for (const tc of e.changedTouches) {
       if (tc.clientX < viewW * 0.5 && !sticks.move) sticks.move = { id: tc.identifier, ox: tc.clientX, oy: tc.clientY, x: tc.clientX, y: tc.clientY };
-      else if (!sticks.aim) sticks.aim = { id: tc.identifier, ox: tc.clientX, oy: tc.clientY, x: tc.clientX, y: tc.clientY };
     }
   }, { passive: true });
   C.addEventListener('touchmove', e => {

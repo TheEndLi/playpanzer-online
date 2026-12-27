@@ -154,7 +154,8 @@
       if (TOUCH) {
         // Handy: ohne rechten Stick dreht der Turm zum nächsten sichtbaren Gegner
         const near = G.enemies.filter(e => sees(p, e)).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-        if (near) p.tur = Math.atan2(near.y - p.y, near.x - p.x);
+        p.tur = near ? Math.atan2(near.y - p.y, near.x - p.x) : p.ang;
+        if (touchFire) firing = true;
       } else p.tur = Math.atan2((mouse.y - viewH / 2) / zoom() + G.camY - p.y, (mouse.x - viewW / 2) / zoom() + G.camX - p.x);
     }
 

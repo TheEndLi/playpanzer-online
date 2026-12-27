@@ -12,12 +12,12 @@
     if(step===1)return head+(statusMsg?`<div class="controls-hint">${statusMsg}</div>`:'')+`<div class="tank-grid">${TANK_DEFS.filter(d=>PAINT[d.id]).map(d=>tankCard(d,tr)).join('')}</div>`;
     if(step===2)return head+`<div class="diff-grid">${DIFF.map((d,i)=>{const pct=v=>v===1?'normal':(v>1?'+':'−')+Math.round(Math.abs(v-1)*100)+' %';
       return `<button class="diff-card d${i} ${(save.diff??1)===i?'sel':''}" data-diff="${i}"><span class="chev">${'<i></i>'.repeat(i+1)}</span><span class="diff-name">${d[0]}</span><span class="diff-fact">Gegnerstärke <b>${pct(d[2])}</b></span><span class="diff-fact">Schrott und Punkte <b>${pct(d[3])}</b></span></button>`;}).join('')}</div>`;
-    return head+mapsHtml()+`<div class="mode-grid">${modeBtns}</div><div class="controls-hint">${TOUCH?'Links wischen: fahren · Rechts wischen: zielen und schießen':tr.controls}</div>`;
+    return head+mapsHtml()+`<div class="mode-grid">${modeBtns}</div><div class="controls-hint">${TOUCH?'Links wischen: fahren. FEUER-Knopf gedrückt halten zum Schießen, gezielt wird selbst.':tr.controls}</div>`;
   }
   // --- TUTORIAL (bei jedem Spielstart, überspringbar) ---
   function tutorial(n=0){
     const T=[['Willkommen bei Playpanzer','Zerstöre Gegner, überlebe Wellen und sammle Schrott.'],
-      ['Steuerung',TOUCH?'Links wischen zum Fahren, rechts wischen zum Zielen und Schießen. Der Knopf darüber löst die Spezialfähigkeit aus.':t().controls+' · E: Spezialfähigkeit'],
+      ['Steuerung',TOUCH?'Links wischen zum Fahren. FEUER-Knopf gedrückt halten zum Schießen, gezielt wird selbst. Der Knopf darüber löst die Spezialfähigkeit aus.':t().controls+' · E: Spezialfähigkeit'],
       ['Spiel starten','Drücke auf „Gefecht starten“, wähle Panzer, Schwierigkeit und Modus.'],
       ['Stärker werden','In der Tuning-Werkstatt rüstest du jeden Panzer einzeln auf. Im Shop holst du dein Tagesgeschenk.']];
     let el=document.getElementById('tut');

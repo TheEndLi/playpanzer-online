@@ -94,6 +94,7 @@
       X.save(); X.translate(t.x, t.y); X.rotate(t.a); X.fillStyle = `rgba(0,0,0,${t.life * 0.07})`;
       X.fillRect(-5, -t.r * 0.75, 9, t.r * 0.26); X.fillRect(-5, t.r * 0.49, 9, t.r * 0.26); X.restore();
     }
+    if (G.flags) drawFlags();
     for (const w of G.walls) {
       box(w.x + 14, w.y + 18, w.w, w.h, '#0006');
       // Höhe: Dach wird vom Bildmittelpunkt weg verschoben
@@ -163,6 +164,7 @@
     const rw = TOUCH ? 96 : 136, rh = TOUCH ? 64 : 90, rx = viewW - rw - 16, ry = TOUCH ? 72 : viewH - rh - 16;
     box(rx, ry, rw, rh, '#0b0e0acc');
     X.strokeStyle = '#ffae1a66'; X.strokeRect(rx, ry, rw, rh);
+    for (const w of G.walls) box(rx + w.x / WORLD_W * rw, ry + w.y / WORLD_H * rh, w.w / WORLD_W * rw, w.h / WORLD_H * rh, '#8a8a7a');
     for (const b of G.barrels) { X.fillStyle = '#e8453c88'; X.fillRect(rx + (b.x / WORLD_W) * rw - 1, ry + (b.y / WORLD_H) * rh - 1, 2, 2); }
     for (const e of G.enemies) { X.fillStyle = e.isBoss ? '#ffae1a' : '#ff5e57'; X.beginPath(); X.arc(rx + (e.x / WORLD_W) * rw, ry + (e.y / WORLD_H) * rh, e.isBoss ? 4 : 2.5, 0, TAU); X.fill(); }
     X.fillStyle = '#5cd65c'; X.beginPath(); X.arc(rx + (G.player.x / WORLD_W) * rw, ry + (G.player.y / WORLD_H) * rh, 3.5, 0, TAU); X.fill();

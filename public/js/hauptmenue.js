@@ -131,7 +131,7 @@
     M.querySelector('#rBtn').parentElement.insertAdjacentHTML('beforeend', '<button class="camo-btn" id="pDev">Entwicklerkonsole</button>');
     const pd = document.getElementById('pDev'); if (isAdmin()) pd.onclick = devConsole; else pd.remove();
     document.getElementById('rBtn').onclick = () => { G.paused = false; hideMenu(); topbar.style.display = 'none'; };
-    document.getElementById('reBtn').onclick = () => startGame(G.mode);
+    document.getElementById('reBtn').onclick = () => startGame(G.team ? 'team' : G.mode);
     document.getElementById('mBtn').onclick = () => { currentTab = 'play'; step = 0; menu(); };
   }
 
@@ -140,7 +140,7 @@
     const tr = t(); topbar.style.display = 'flex'; hudBtns.style.display = 'none'; M.style.display = 'flex';
     M.innerHTML = `<div class="card narrow" style="text-align:center"><h1 class="title" style="font-size:34px;color:var(--danger)">${tr.gameOverTitle}</h1><div class="stats-summary"><div class="stat-box"><div class="val">${G.wave}</div><div class="lbl">${tr.waveReached}</div></div><div class="stat-box"><div class="val">${G.score}</div><div class="lbl">${tr.scoreLabel}</div></div><div class="stat-box"><div class="val">+${G.earned}</div><div class="lbl">${tr.creditsEarned}</div></div></div><div style="display:flex;flex-direction:column;gap:10px"><button class="btn primary" id="rtBtn">${tr.restart}</button><button class="btn" id="hmBtn">${tr.mainMenu}</button></div></div>`;
     M.querySelector('.stats-summary').insertAdjacentHTML('afterend', `<p>Abschüsse: ${G.kills || 0} · Beste Kombo: x${G.bestCombo || 0}${G.risk && G.pot ? ` · Verlorene Beute: ${G.pot}` : ''}</p>`);
-    document.getElementById('rtBtn').onclick = () => startGame(G.mode);
+    document.getElementById('rtBtn').onclick = () => startGame(G.team ? 'team' : G.mode);
     document.getElementById('hmBtn').onclick = () => { currentTab = 'play'; step = 0; menu(); };
   }
 

@@ -182,7 +182,7 @@
   const zoom = () => Math.max(0.5, Math.min(1, Math.min(viewW, viewH) / 800));
   function drawSticks() {
     const ring = (x, y, r, col) => { X.beginPath(); X.arc(x, y, r, 0, TAU); X.fillStyle = col; X.fill(); X.strokeStyle = '#ffffff66'; X.lineWidth = 2; X.stroke(); };
-    for (const [k, fx, label] of [['move', 0.2, 'Fahren'], ['aim', 0.8, 'Zielen + Feuer']]) {
+    for (const [k, fx, label] of [['move', 0.2, 'Fahren']]) {
       const st = sticks[k], ox = st ? st.ox : viewW * fx, oy = st ? st.oy : viewH - 100;
       let dx = st ? st.x - st.ox : 0, dy = st ? st.y - st.oy : 0;
       const d = Math.hypot(dx, dy); if (d > 50) { dx *= 50 / d; dy *= 50 / d; }

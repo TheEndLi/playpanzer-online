@@ -26,7 +26,9 @@ function onlineHtml() {
   const x = ot();
   return `<div class="setting-row"><span>Konto</span><span>${u ? escHtml(u) : 'Nicht angemeldet'}</span></div>
     ${u ? '' : `<div class="controls-hint">${x[7]}</div>`}
+    <input id="roomCode" maxlength="8" placeholder="Raumcode für Freunde (3–8 Zeichen, optional)" onkeydown="event.stopPropagation()" style="width:100%;padding:12px;font-size:16px">
     <button class="btn primary" data-mode="online" style="width:100%">${x[0]}</button>
+    <button class="btn primary" data-mode="team" style="width:100%">5 vs 5 🚩</button>
     <div class="camos-box"><strong>${x[2]}</strong><div id="ranking">…</div></div>`;
 }
 async function loadRanking() {
@@ -44,10 +46,13 @@ function onlineStop() {
   if (!net) return;
   clearInterval(net.timer); net.ws.onclose = net.ws.onmessage = null; net.ws.close(); net = null;
 }
-function onlineStart() {
+let roomCode = '';
+function onlineStart(team) {
+  const field = document.getElementById('roomCode');
+  if (field) roomCode = field.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
   onlineStop(); ensureAudio();
   const spec = TANKS[save.tank] || TANKS.scout_1, hp = Math.round(Math.round(spec.hp * 0.7) * 1.15);
-  G = { mode: 'online', wave: 1, score: 0, earned: 0, chain: 0, chainTimer: 0, shake: 0, recoil: 0, muzzle: 0, bossBanner: 0,
+  G = { mode: 'online', team, wave: 1, score: 0, earned: 0, chain: 0, chainTimer: 0, shake: 0, recoil: 0, muzzle: 0, bossBanner: 0,
     paused: false, over: false, perkChoices: null,
     player: { x: WORLD_W / 2, y: WORLD_H / 2, r: spec.r, ang: 0, tur: 0, hp, maxHp: hp },
     enemies: [], bullets: [], barrels: [], walls: [], bushes: [], particles: [], rings: [], camX: WORLD_W / 2, camY: WORLD_H / 2 };
@@ -56,10 +61,14 @@ function onlineStart() {
   load = LT; hideMenu(); topbar.style.display = 'none'; hudBtns.style.display = 'flex';
   const ws = new WebSocket(SERVER.replace(/^http/, 'ws'));
   const n = net = { ws, note: ot()[8], score: [], sent: 0 };
-  ws.onopen = async () => { await window.ppSync?.(); if (net !== n) return; let token; try { token = localStorage.getItem('pp_token'); } catch (_) {} ws.send(JSON.stringify({ t: 'join', tank: save.tank, camo: camoOf(save.tank), token })); };
+  ws.onopen = async () => { await window.ppSync?.(); if (net !== n) return; let token; try { token = localStorage.getItem('pp_token'); } catch (_) {} ws.send(JSON.stringify({ t: 'join', mode: team ? 'team' : 'ffa', code: roomCode, tank: save.tank, camo: camoOf(save.tank), token })); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.t === 'welcome') { n.id = m.id; n.goal = m.goal; n.note = ''; G.walls = m.walls; G.bushes = m.bushes; }
+    if (m.t === 'welcome' || m.t === 'map') {
+      if (m.id) n.id = m.id; n.goal = m.goal; n.note = ''; n.map = m.map;
+      WORLD_W = m.w || 1800; WORLD_H = m.h || 1200; G.ground = buildGround(MAPS[(m.style || 0) % MAPS.length]);
+      G.walls = m.walls; G.bushes = m.bushes; G.player.seen = false;
+    }
     else if (['full', 'twice', 'locked'].includes(m.t)) n.note = ot()[{ full: 9, twice: 13, locked: 14 }[m.t]];
     else if (m.t === 's' && G?.mode === 'online') onlineState(m);
   };
@@ -68,10 +77,10 @@ function onlineStart() {
 }
 function onlineState(m) {
   const p = G.player, old = new Map(G.enemies.map(e => [e.id, e]));
-  net.score = m.score; net.winner = m.winner; net.dead = m.dead;
+  net.score = m.score; net.winner = m.winner; roundInfo(m); net.dead = m.dead; net.team = m.team; net.pts = m.pts; G.flags = m.flags;
   G.enemies = [];
-  for (const [id, x, y, ang, tur, hp, maxHp, tank, camo, name, safe] of m.p) {
-    const spec = TANKS[tank] || TANKS.scout_1, look = { id, tankId: tank, camo: CAMOS[camo] ? camo : 'standard', name, safe, r: spec.r, col: '#b84a3a', hp, maxHp };
+  for (const [id, x, y, ang, tur, hp, maxHp, tank, camo, name, safe, team] of m.p) {
+    const spec = TANKS[tank] || TANKS.scout_1, look = { id, tankId: tank, camo: CAMOS[camo] ? camo : 'standard', name, safe, ally: team >= 0 && team === m.team, r: spec.r, col: team >= 0 && team === m.team ? '#3a7fb8' : '#b84a3a', hp, maxHp };
     if (id === net.id) {
       if (hp < p.hp) { G.hurt = 0.6; G.shake = Math.min(14, G.shake + 4); if (save.vib !== false) navigator.vibrate?.(30); }
       const jump = !p.seen || Math.hypot(x - p.x, y - p.y) > 200;
@@ -104,16 +113,17 @@ function onlineInput() {
     if (Math.hypot(dx, dy) > 10) { aim = Math.atan2(dy, dx); fire = true; manual = true; }
   }
   if (!manual && TOUCH) {
-    const near = G.enemies.slice().sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
-    if (near) aim = Math.atan2(near.y - p.y, near.x - p.x);
+    const near = G.enemies.filter(e => !e.ally).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    aim = near ? Math.atan2(near.y - p.y, near.x - p.x) : p.ang;
   } else if (!manual) aim = Math.atan2((mouse.y - viewH / 2) / zoom() + G.camY - p.y, (mouse.x - viewW / 2) / zoom() + G.camX - p.x);
   G.lock = null;
   let best = 0.3;
-  for (const e of opt('aim') ? G.enemies : []) {
+  for (const e of opt('aim') ? G.enemies.filter(e => !e.ally) : []) {
     const a = Math.atan2(e.y - p.y, e.x - p.x), diff = Math.abs(Math.atan2(Math.sin(a - aim), Math.cos(a - aim)));
     if (Math.hypot(e.x - p.x, e.y - p.y) <= 700 && diff < best) { best = diff; G.lock = e; }
   }
   if (G.lock) aim = Math.atan2(G.lock.y - p.y, G.lock.x - p.x);
+  if (touchFire) fire = true;
   if (G.paused || load > 0) { mx = my = 0; fire = false; }
   net.ws.send(JSON.stringify({ t: 'in', mx, my, a: aim, fire, ts: !!(opt('tank') && !sticks.move) }));
 }
@@ -139,14 +149,18 @@ function onlineHud() {
   box(16, 14, hpW * part, 24, part > 0.6 ? '#3fae4a' : part > 0.3 ? '#d98a00' : '#d63a30');
   X.strokeStyle = '#e4e6d688'; X.lineWidth = 1; X.strokeRect(14, 12, hpW + 4, 28);
   X.fillStyle = '#fff'; X.font = "700 18px 'Barlow Condensed', system-ui"; X.fillText(`HP ${Math.ceil(p.hp)} / ${p.maxHp}`, 24, 32);
-  net?.score.forEach(([name, k, d, id], i) => { X.fillStyle = id === net.id ? '#ffae1a' : '#e4e6d6'; X.fillText(`${name}  ${k}/${net.goal}  †${d}`, 16, 62 + i * 20); });
+  matchHud();
+  if (G.team) teamHud(); else net?.score.forEach(([name, k, d, id], i) => { X.fillStyle = id === net.id ? '#ffae1a' : '#e4e6d6'; X.fillText(`${name}  ${k}/${net.goal}  †${d}`, 16, 62 + i * 20); });
   const big = net?.note || (net?.winner ? `${net.winner} ${x[11]}` : net?.dead ? `${x[12]} ${net.dead}` : '');
   if (big) { X.textAlign = 'center'; X.font = "30px 'Black Ops One', Impact"; X.fillStyle = '#ffae1a'; X.fillText(big, viewW / 2, viewH * 0.3); X.textAlign = 'left'; }
 }
 
 // In das normale Spiel einklinken
 const offlineStart = startGame, offlineUpdate = update, offlineHud = drawHUD;
-startGame = mode => (mode === 'online' ? onlineStart() : (onlineStop(), offlineStart(mode)));
+startGame = mode => {
+  if (mode === 'online' || mode === 'team') return onlineStart(mode === 'team');
+  onlineStop(); WORLD_W = 1800; WORLD_H = 1200; offlineStart(mode);
+};
 update = dt => (G?.mode === 'online' ? onlineUpdate(dt / (save.speed || .7)) : offlineUpdate(dt));
 drawHUD = () => (G.mode === 'online' ? onlineHud() : offlineHud());
 
@@ -178,4 +192,94 @@ function backup() {
     ask('Aktuellen Spielstand durch diesen ersetzen?', () => { window.ppLock = true; localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); location.reload(); });
   };
   document.body.appendChild(d);
+}
+
+const flagCol = o => ['#4aa8ff', '#ff5e57'][o] || '#e4e6d6';
+// Flaggen und Teamringe in der Spielwelt
+function drawFlags() {
+  X.save(); X.lineWidth = 5; X.textAlign = 'center'; X.font = "700 34px 'Barlow Condensed', system-ui";
+  G.flags.forEach(([x, y, o, v], i) => {
+    X.strokeStyle = flagCol(o) + '88'; X.beginPath(); X.arc(x, y, 130, 0, TAU); X.stroke();
+    X.strokeStyle = flagCol(v > 0 ? 1 : 0); X.beginPath(); X.arc(x, y, 118, -Math.PI / 2, -Math.PI / 2 + Math.abs(v) * TAU); X.stroke();
+    box(x - 3, y - 70, 6, 80, '#222'); box(x + 3, y - 70, 52, 34, flagCol(o));
+    X.fillStyle = '#111'; X.fillText('ABC'[i], x + 29, y - 42);
+  });
+  for (const e of G.enemies) { X.strokeStyle = e.ally ? '#4aa8ffaa' : '#ff5e57aa'; X.beginPath(); X.arc(e.x, e.y, e.r + 12, 0, TAU); X.stroke(); }
+  X.restore();
+}
+// Punktestand, Flaggen und Minikarte
+function teamHud() {
+  if (!net?.pts) return;
+  const cx = viewW / 2, small = viewH < 500, w = small ? 110 : 150, y = small ? 62 : 80;
+  X.save(); X.textAlign = 'center'; X.font = "700 20px 'Barlow Condensed', system-ui";
+  net.pts.forEach((v, t) => { box(16, y + t * 26, w, 22, '#000a'); box(16, y + t * 26, w * Math.min(1, v / net.goal), 22, flagCol(t) + 'aa'); X.fillStyle = '#fff'; X.fillText(`${t ? 'Rot' : 'Blau'} ${v}${t === net.team ? ' (du)' : ''}`, 16 + w / 2, y + 17 + t * 26); });
+  G.flags.forEach(([, , o], i) => { X.fillStyle = flagCol(o); X.fillText('ABC'[i], 30 + i * 28, y + 72); });
+  X.restore();
+}
+
+function roundInfo(m) {
+  const now = performance.now();
+  net.feed = (net.feed || []).filter(f => now - f[1] < 4000);
+  for (const [a, b] of m.k || []) net.feed.push([`${a} ✖ ${b}`, now]);
+  m.flags?.forEach(([, , o], i) => {
+    if (net.owners && o >= 0 && net.owners[i] !== o) { net.feed.push([`Flagge ${'ABC'[i]} erobert: Team ${o ? 'Rot' : 'Blau'}`, now]); net.alert = [`${o === net.team ? 'Flagge erobert' : 'Flagge verloren'}: ${'ABC'[i]}`, o === net.team, now]; signal(o === net.team); }
+  });
+  if (m.hit) { net.hitAt = now; if (save.vib !== false) navigator.vibrate?.(12); }
+  net.owners = m.flags?.map(f => f[2]);
+  if (!m.end) net.paid = false;
+  else if (!net.paid) {
+    const me = m.end.find(r => r[5] === net.id);
+    if (me) { net.reward = 20 + me[1] * 5 + me[3] * 15; save.credits += net.reward; persist(); net.paid = true; }
+  }
+  net.end = m.end;
+}
+const mapBox = () => { const w = net?.big ? Math.min(viewW * .8, viewH * .7 * WORLD_W / WORLD_H) : viewH < 500 ? 140 : 210, h = w * WORLD_H / WORLD_W; return { w, h, x: net?.big ? (viewW - w) / 2 : viewW - w - 12, y: net?.big ? (viewH - h) / 2 : 72 }; };
+addEventListener('pointerdown', e => {
+  if (G?.mode !== 'online' || !net || e.target.id !== 'c') return;
+  const r = mapBox();
+  if (net.big || e.clientX > r.x && e.clientX < r.x + r.w && e.clientY > r.y && e.clientY < r.y + r.h) net.big = !net.big;
+});
+function matchHud() {
+  if (!net) return;
+  const r = mapBox(), k = r.w / WORLD_W, p = G.player;
+  const at = (x, y, s, col) => box(r.x + x * k - s / 2, r.y + y * k - s / 2, s, s, col);
+  X.save(); box(r.x, r.y, r.w, r.h, '#0b0e0add');
+  for (const w of G.walls) box(r.x + w.x * k, r.y + w.y * k, w.w * k, w.h * k, '#8a8a7a');
+  for (const b of G.bushes) at(b.x, b.y, b.r * 2 * k, '#3f6b3a88');
+  X.textAlign = 'center'; X.font = "700 14px 'Barlow Condensed', system-ui";
+  (G.flags || []).forEach(([x, y, o], i) => { at(x, y, 14, flagCol(o)); X.fillStyle = '#000'; X.fillText('ABC'[i], r.x + x * k, r.y + y * k + 5); });
+  for (const e of G.enemies) at(e.x, e.y, 6, e.ally ? '#4aa8ff' : '#ff5e57');
+  at(p.x, p.y, 8, '#5cd65c');
+  X.strokeStyle = '#fff6'; X.lineWidth = 1; X.strokeRect(r.x + (G.camX - viewW / 2 / zoom()) * k, r.y + (G.camY - viewH / 2 / zoom()) * k, viewW / zoom() * k, viewH / zoom() * k);
+  // Pfeile zu Flaggen außerhalb des Bildes
+  (G.flags || []).forEach(([x, y, o], i) => {
+    const sx = (x - G.camX) * zoom(), sy = (y - G.camY) * zoom(), f = Math.min((viewW / 2 - 30) / Math.abs(sx), (viewH / 2 - 30) / Math.abs(sy));
+    if (f < 1) { X.fillStyle = flagCol(o); X.font = "900 22px 'Barlow Condensed', system-ui"; X.fillText('ABC'[i] + ' ◆', viewW / 2 + sx * f, viewH / 2 + sy * f); }
+  });
+  X.fillStyle = '#fff'; X.font = "600 16px 'Barlow Condensed', system-ui";
+  (net.feed || []).slice(-4).forEach(([t], i) => X.fillText(t, viewW / 2, viewH * .16 + i * 18));
+  const now = performance.now();
+  if (net.alert && now - net.alert[2] < 2200) { X.fillStyle = net.alert[1] ? '#4aa8ff' : '#ff5e57'; X.font = "28px 'Black Ops One', Impact"; X.fillText(net.alert[0], viewW / 2, viewH * .34); }
+  if (now - net.hitAt < 160) { const cx = viewW / 2 + (p.x - G.camX) * zoom(), cy = viewH / 2 + (p.y - G.camY) * zoom(); X.fillStyle = '#fff'; X.font = "900 30px system-ui"; X.fillText('✕', cx + Math.cos(p.tur) * 80, cy + Math.sin(p.tur) * 80); }
+  X.fillStyle = '#fff'; X.font = "600 16px 'Barlow Condensed', system-ui";
+  if (roomCode) X.fillText('Raum ' + roomCode, viewW / 2, viewH - 12);
+  if (net.end) {
+    const w = Math.min(460, viewW - 20), x = (viewW - w) / 2, step = Math.min(24, (viewH - 110) / net.end.length);
+    box(x, 20, w, 80 + step * net.end.length, '#0b0e0af2');
+    X.fillStyle = '#ffae1a'; X.font = "26px 'Black Ops One', Impact"; X.fillText(`${net.winner} ${ot()[11]}`, viewW / 2, 50);
+    X.font = `600 ${Math.min(17, step)}px 'Barlow Condensed', system-ui`;
+    X.fillText(`Abschüsse / Tode / Flaggen · +${net.reward || 0} Münzen`, viewW / 2, 72);
+    net.end.forEach(([name, kills, d, caps, team, id], i) => { X.fillStyle = id === net.id ? '#ffae1a' : team < 0 ? '#fff' : flagCol(team); X.fillText(`${name}   ${kills} / ${d} / ${caps}`, viewW / 2, 94 + i * step); });
+  }
+  X.restore();
+}
+// Handy: Feuerknopf zum Gedrückthalten
+let touchFire = false;
+if (TOUCH) {
+  const b = document.createElement('button');
+  b.textContent = 'FEUER'; b.id = 'fireBtn'; document.body.appendChild(b);
+  b.onpointerdown = e => { e.preventDefault(); touchFire = true; };
+  b.onpointerup = b.onpointercancel = b.onpointerleave = () => { touchFire = false; };
+  b.oncontextmenu = e => e.preventDefault();
+  setInterval(() => { const on = G && !G.over && !G.paused && !G.perkChoices && load <= 0; b.style.display = on ? 'block' : 'none'; if (!on) touchFire = false; }, 200);
 }
