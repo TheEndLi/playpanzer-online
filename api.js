@@ -81,5 +81,8 @@ module.exports = db => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(data));
   }
-  return { handle, bySession, count };
+  // Online-EP je Panzer, nur der Server schreibt sie
+  const getXp = async (name, tank) => (await db('SELECT xp FROM online_tanks WHERE name = ? AND tank = ?', [name, tank]))[0]?.xp || 0;
+  const addXp = (name, tank, xp) => db('INSERT INTO online_tanks (name, tank, xp) VALUES (?, ?, ?) ON CONFLICT (name, tank) DO UPDATE SET xp = online_tanks.xp + excluded.xp', [name, tank, xp]).catch(e => console.error('EP:', e.message));
+  return { handle, bySession, count, getXp, addXp };
 };

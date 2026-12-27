@@ -344,7 +344,7 @@
         G.wave++;
         checkpoint(() => { G.perkChoices = [...PERK_LIST].sort(() => Math.random() - 0.5).slice(0, 3); showPerkMenu(); });
       }
-    } else if (G.enemies.length < maxActive) {
+    } else if (G.mode !== 'story' && G.enemies.length < maxActive) {
       if (G.mode === 'bossrush' && G.enemies.length === 0) { waveDone(); G.shield = Math.max(G.shield || 0, .6 * lv('plate')); G.wave++; checkpoint(spawnWave); }
       else spawnBot(false);
     }

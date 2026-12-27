@@ -27,8 +27,10 @@ function onlineHtml() {
   return `<div class="setting-row"><span>Konto</span><span>${u ? escHtml(u) : 'Nicht angemeldet'}</span></div>
     ${u ? '' : `<div class="controls-hint">${x[7]}</div>`}
     <input id="roomCode" maxlength="8" placeholder="Raumcode für Freunde (3–8 Zeichen, optional)" onkeydown="event.stopPropagation()" style="width:100%;padding:12px;font-size:16px">
-    <button class="btn primary" data-mode="online" style="width:100%">${x[0]}</button>
-    <button class="btn primary" data-mode="team" style="width:100%">5 vs 5 🚩</button>
+    ${onlineCard('online', x[0], 'Jeder für sich: Wer zuerst 15 Abschüsse hat, gewinnt.')}
+    ${onlineCard('team', '5 vs 5', 'Erobert die Flaggen A, B und C. 300 Punkte gewinnen.')}
+    <div class="controls-hint">Online-Level von ${escHtml(save.tank)}: ${save.onlineLv?.[save.tank] || 1} / 20 (getrennt von offline)</div>
+    <button class="btn" onclick="workshop()" style="width:100%">🔧 Online-Werkstatt</button>
     <div class="camos-box"><strong>${x[2]}</strong><div id="ranking">…</div></div>`;
 }
 async function loadRanking() {
@@ -61,7 +63,7 @@ function onlineStart(team) {
   load = LT; hideMenu(); topbar.style.display = 'none'; hudBtns.style.display = 'flex';
   const ws = new WebSocket(SERVER.replace(/^http/, 'ws'));
   const n = net = { ws, note: ot()[8], score: [], sent: 0 };
-  ws.onopen = async () => { await window.ppSync?.(); if (net !== n) return; let token; try { token = localStorage.getItem('pp_token'); } catch (_) {} ws.send(JSON.stringify({ t: 'join', mode: team ? 'team' : 'ffa', code: roomCode, tank: save.tank, camo: camoOf(save.tank), token })); };
+  ws.onopen = async () => { await window.ppSync?.(); if (net !== n) return; let token; try { token = localStorage.getItem('pp_token'); } catch (_) {} ws.send(JSON.stringify({ t: 'join', mode: team ? 'team' : 'ffa', code: roomCode, tank: save.tank, camo: save.onlineCamo?.[save.tank] || 'standard', up: save.onlineUp?.[save.tank], token })); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 'welcome' || m.t === 'map') {
@@ -77,7 +79,13 @@ function onlineStart(team) {
 }
 function onlineState(m) {
   const p = G.player, old = new Map(G.enemies.map(e => [e.id, e]));
-  net.score = m.score; net.winner = m.winner; roundInfo(m); net.dead = m.dead; net.team = m.team; net.pts = m.pts; G.flags = m.flags;
+  net.score = m.score; net.winner = m.winner;
+  if (m.lv) {
+    const id = G.tankId ||= save.tank;
+    save.onlineLv ||= {};
+    if (save.onlineLv[id] !== m.lv[0]) { save.onlineLv[id] = m.lv[0]; persist(); }
+    net.lv = m.lv;
+  } roundInfo(m); net.dead = m.dead; net.team = m.team; net.pts = m.pts; G.flags = m.flags;
   G.enemies = [];
   for (const [id, x, y, ang, tur, hp, maxHp, tank, camo, name, safe, team] of m.p) {
     const spec = TANKS[tank] || TANKS.scout_1, look = { id, tankId: tank, camo: CAMOS[camo] ? camo : 'standard', name, safe, ally: team >= 0 && team === m.team, r: spec.r, col: team >= 0 && team === m.team ? '#3a7fb8' : '#b84a3a', hp, maxHp };
@@ -262,6 +270,7 @@ function matchHud() {
   if (net.alert && now - net.alert[2] < 2200) { X.fillStyle = net.alert[1] ? '#4aa8ff' : '#ff5e57'; X.font = "28px 'Black Ops One', Impact"; X.fillText(net.alert[0], viewW / 2, viewH * .34); }
   if (now - net.hitAt < 160) { const cx = viewW / 2 + (p.x - G.camX) * zoom(), cy = viewH / 2 + (p.y - G.camY) * zoom(); X.fillStyle = '#fff'; X.font = "900 30px system-ui"; X.fillText('✕', cx + Math.cos(p.tur) * 80, cy + Math.sin(p.tur) * 80); }
   X.fillStyle = '#fff'; X.font = "600 16px 'Barlow Condensed', system-ui";
+  if (net.lv) X.fillText(`Online-Level ${net.lv[0]} · ${net.lv[1]} EP`, viewW / 2, viewH - 30);
   if (roomCode) X.fillText('Raum ' + roomCode, viewW / 2, viewH - 12);
   if (net.end) {
     const w = Math.min(460, viewW - 20), x = (viewW - w) / 2, step = Math.min(24, (viewH - 110) / net.end.length);
@@ -282,4 +291,13 @@ if (TOUCH) {
   b.onpointerup = b.onpointercancel = b.onpointerleave = () => { touchFire = false; };
   b.oncontextmenu = e => e.preventDefault();
   setInterval(() => { const on = G && !G.over && !G.paused && !G.perkChoices && load <= 0; b.style.display = on ? 'block' : 'none'; if (!on) touchFire = false; }, 200);
+}
+
+// Moduskarte mit Bild und Beschreibung
+function onlineCard(mode, title, text) {
+  const tank = (x, y, col, dir = 1) => `<g transform="translate(${x} ${y}) scale(${dir} 1)"><rect x="-22" y="6" width="44" height="10" rx="5" fill="#15170f"/><rect x="-18" y="-3" width="36" height="11" fill="${col}"/><rect x="-9" y="-12" width="19" height="10" rx="4" fill="${col}"/><rect x="8" y="-10" width="24" height="4" fill="${col}"/></g>`;
+  const art = mode === 'team'
+    ? [0, 1, 2].map(i => tank(36 + i * 12, 30 + i * 26, '#3a7fb8') + tank(284 - i * 12, 30 + i * 26, '#b83a2e', -1)).join('') + '<path d="M157 75V25h30l-7 10 7 10h-26v30z" fill="#ffae1a"/>'
+    : tank(55, 30, '#d9a12b') + tank(265, 30, '#b83a2e', -1) + tank(70, 75, '#7d9654') + tank(250, 75, '#3a7fb8', -1) + '<path d="M160 25l8 18 20-6-12 16 16 13-22 1-2 21-10-18-18 10 8-20-18-9 21-4z" fill="#ffae1a"/>';
+  return `<button class="btn" data-mode="${mode}" style="width:100%;padding:0;overflow:hidden;text-align:left"><svg viewBox="0 0 320 100" width="100%" style="display:block;max-height:130px;background:#2b3322">${art}</svg><span style="display:block;padding:8px 12px"><b style="font-size:20px">${title}</b><br><small>${text}</small></span></button>`;
 }

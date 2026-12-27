@@ -21,6 +21,7 @@ async function open() {
     save TEXT, rev INTEGER NOT NULL DEFAULT 0,
     kills INTEGER NOT NULL DEFAULT 0, deaths INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0)`);
   await run('CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, name TEXT NOT NULL)');
+  await run('CREATE TABLE IF NOT EXISTS online_tanks (name TEXT NOT NULL, tank TEXT NOT NULL, xp INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (name, tank))');
   return run;
 }
 module.exports = { open };

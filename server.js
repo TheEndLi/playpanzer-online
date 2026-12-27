@@ -63,6 +63,24 @@ function getRoom(team, code) {
   return rooms.get(key);
 }
 const info = () => ({ walls: WALLS, bushes: BUSHES, goal: room.team ? WIN : GOAL, w: W, h: H, style: room.team ? TMAPS[room.map].style : 0, map: room.team ? TMAPS[room.map].name : '' });
+// Online-Level 1–20 je Panzer: pro Level +2 % Leben und Schaden
+const levelOf = xp => Math.min(20, 1 + Math.floor(Math.sqrt(xp / 100)));
+const CAMO_LV = { standard: 1, nato: 3, desert: 5, arctic: 8, urban: 11, carbon: 14, flame: 17, hex: 20 };
+function boost(p) {
+  const l = levelOf(p.xp), f = 1 + (l - 1) * .01;
+  // Werkstatt: höchstens so viele Punkte wie Level - 1, je Wert maximal 5
+  let free = l - 1;
+  const u = [0, 1, 2, 3].map(i => { const v = Math.max(0, Math.min(5, free, Math.floor(num(p.up?.[i])))); free -= v; return v; });
+  p.spd = p.baseSpd * (1 + u[2] * .03); p.rof = p.baseRof * (1 + u[3] * .03);
+  p.camo = l >= (CAMO_LV[p.wish] || 99) ? p.wish : 'standard';
+  if (l === p.lvl) return;
+  p.lvl = l; p.maxHp = Math.round(p.baseHp * f * (1 + u[0] * .04)); p.dmg = p.baseDmg * f * (1 + u[1] * .04);
+}
+function gain(p, xp) {
+  if (!p || p.bot) return;
+  p.xp += xp; boost(p);
+  if (p.account) api.addXp(p.account, p.tank, xp);
+}
 function makePlayer(tank, extra) {
   const [cat, hp, spd, rof, dmg, bspd, multi, spread, pierce, blast, r, col, life] = TANKS[tank];
   const maxHp = Math.round(Math.round(hp * 0.7) * 1.15); // wie beim Start einer Offline-Runde
@@ -110,12 +128,12 @@ function capture(dt) {
     if (a && !b) f.v = Math.max(-1, f.v - dt * .2 * Math.min(3, a));
     if (b && !a) f.v = Math.min(1, f.v + dt * .2 * Math.min(3, b));
     const full = f.v <= -1 ? 0 : f.v >= 1 ? 1 : -1;
-    if (full >= 0 && f.owner !== full) for (const p of players.values()) if (p.team === full && p.hp > 0 && Math.hypot(p.x - f.x, p.y - f.y) < 130) p.caps = (p.caps || 0) + 1;
+    if (full >= 0 && f.owner !== full) for (const p of players.values()) if (p.team === full && p.hp > 0 && Math.hypot(p.x - f.x, p.y - f.y) < 130) { p.caps = (p.caps || 0) + 1; gain(p, 50); }
     if (full >= 0) f.owner = full; else if (f.owner === 0 && f.v >= 0 || f.owner === 1 && f.v <= 0) f.owner = -1;
     if (f.owner >= 0) room.pts[f.owner] += dt;
   }
   const t = room.pts.findIndex(v => v >= WIN);
-  if (t >= 0) { winner = 'Team ' + (t ? 'Rot' : 'Blau'); winT = 8; for (const p of players.values()) if (p.team === t && p.account && [...players.values()].some(o => !o.bot && o.team !== t)) api.count(p.account, 0, 0, 1); }
+  if (t >= 0) { winner = 'Team ' + (t ? 'Rot' : 'Blau'); winT = 8; for (const p of players.values()) if (p.team === t) gain(p, 100); for (const p of players.values()) if (p.team === t && p.account && [...players.values()].some(o => !o.bot && o.team !== t)) api.count(p.account, 0, 0, 1); }
 }
 
 const hitWall = (x, y, r) => WALLS.some(w => x + r > w.x && x - r < w.x + w.w && y + r > w.y && y - r < w.y + w.h);
@@ -160,7 +178,6 @@ function connect(wss) {
       if (m.t === 'join' && !me && !joining) {
         joining = true;
         const account = await api.bySession(m.token).catch(() => undefined);
-        joining = false;
         if (ws.readyState !== 1) return;
         load(getRoom(m.mode === 'team', short(m.code, /^[A-Z0-9]{3,8}$/, '')));
         if ([...players.values()].filter(p => !p.bot).length >= (room.team ? 10 : MAX)) return ws.send(JSON.stringify({ t: 'full' }));
@@ -168,10 +185,15 @@ function connect(wss) {
         if (account && [...rooms.values()].flatMap(r => [...r.players.values()]).some(p => p.account === account.name)) return ws.send(JSON.stringify({ t: 'twice' }));
         const tank = Object.hasOwn(TANKS, m.tank) ? m.tank : 'scout_1';
         if (!unlockedTanks(account).includes(tank)) return ws.send(JSON.stringify({ t: 'locked' }));
+        const xp = account ? await api.getXp(account.name, tank).catch(() => 0) : 0;
+        if (ws.readyState !== 1) return;
+        load(getRoom(m.mode === 'team', short(m.code, /^[A-Z0-9]{3,8}$/, '')));
         const humans = t => [...players.values()].filter(p => !p.bot && p.team === t).length;
         me = makePlayer(tank, { ws, account: account?.name, name: account ? account.shown : 'Gast ' + (100 + Math.floor(Math.random() * 900)),
           camo: short(m.camo, /^[a-z]{1,16}$/, 'standard'), room, team: room.team ? ((room.code ? humans(0) < 5 : humans(0) <= humans(1)) ? 0 : 1) : undefined });
+        Object.assign(me, { xp, baseHp: me.maxHp, baseDmg: me.dmg, baseSpd: me.spd, baseRof: me.rof, wish: me.camo, up: Array.isArray(m.up) ? m.up : [] }); boost(me);
         players.set(me.id, me); spawn(me); if (room.team) fillBots();
+        joining = false;
         ws.send(JSON.stringify({ t: 'welcome', id: me.id, ...info() }));
       } else if (m.t === 'in' && me) {
         me.mx = Math.max(-1, Math.min(1, num(m.mx))); me.my = Math.max(-1, Math.min(1, num(m.my)));
@@ -209,6 +231,7 @@ function hurt(o, dmg, by) {
   if (pvp && o.account) api.count(o.account, 0, 1, 0);
   if (!k || k === o) return;
   k.k++;
+  gain(k, o.bot ? 25 : 100);
   if (pvp && k.account) api.count(k.account, 1, 0, 0);
   if (!room.team && k.k >= GOAL && winT <= 0) { winner = k.name; winT = 6; if (k.account && players.size > 1) api.count(k.account, 0, 0, 1); }
 }
@@ -268,7 +291,7 @@ function send() {
     const see = all.filter(o => o.hp > 0 && (o === me || (room.team && o.team === me.team) || o.reveal > 0 || !inBush(o) || Math.hypot(o.x - me.x, o.y - me.y) < 150));
     me.ws.send(JSON.stringify({ t: 's', winner, score, dead: me.hp <= 0 ? Math.ceil(me.dead) : 0, booms,
       p: see.map(o => [o.id, Math.round(o.x), Math.round(o.y), +o.ang.toFixed(2), +o.tur.toFixed(2), Math.ceil(o.hp), o.maxHp, o.tank, o.camo, o.name, o.safe > 0 ? 1 : 0, o.team ?? -1]),
-      k: room.feed || [], hit: me.hit ? 1 : 0, ...(winT > 0 && { end: all.map(p => [p.name, p.k, p.d, p.caps || 0, p.team ?? -1, p.id]).sort((a, b) => b[1] + b[3] - a[1] - a[3]) }),
+      k: room.feed || [], hit: me.hit ? 1 : 0, lv: [me.lvl, me.xp], ...(winT > 0 && { end: all.map(p => [p.name, p.k, p.d, p.caps || 0, p.team ?? -1, p.id]).sort((a, b) => b[1] + b[3] - a[1] - a[3]) }),
       ...(room.team && { team: me.team, pts: room.pts.map(Math.floor), flags: room.flags.map(f => [f.x, f.y, f.owner, +f.v.toFixed(2)]) }),
       b: bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.r, b.col, b.by]) }));
     me.hit = false;
