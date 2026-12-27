@@ -29,7 +29,7 @@ function onlineHtml() {
     <input id="roomCode" maxlength="8" placeholder="Raumcode für Freunde (3–8 Zeichen, optional)" onkeydown="event.stopPropagation()" style="width:100%;padding:12px;font-size:16px">
     ${onlineCard('online', x[0], 'Jeder für sich: Wer zuerst 15 Abschüsse hat, gewinnt.')}
     ${onlineCard('team', '5 vs 5', 'Erobert die Flaggen A, B und C. 300 Punkte gewinnen.')}
-    <div class="controls-hint">Online-Level von ${escHtml(save.tank)}: ${save.onlineLv?.[save.tank] || 1} / 20 (getrennt von offline)</div>
+    <div class="controls-hint">Online-Level von ${escHtml(tankName(save.online?.tank || 'scout_1'))}: ${save.onlineLv?.[save.online?.tank || 'scout_1'] || 1} / 20 (getrennt von offline)</div>
     <button class="btn" onclick="workshop()" style="width:100%">🔧 Online-Werkstatt</button>
     <div class="camos-box"><strong>${x[2]}</strong><div id="ranking">…</div></div>`;
 }
@@ -63,7 +63,7 @@ function onlineStart(team) {
   load = LT; hideMenu(); topbar.style.display = 'none'; hudBtns.style.display = 'flex';
   const ws = new WebSocket(SERVER.replace(/^http/, 'ws'));
   const n = net = { ws, note: ot()[8], score: [], sent: 0 };
-  ws.onopen = async () => { await window.ppSync?.(); if (net !== n) return; let token; try { token = localStorage.getItem('pp_token'); } catch (_) {} ws.send(JSON.stringify({ t: 'join', mode: team ? 'team' : 'ffa', code: roomCode, tank: save.tank, camo: save.onlineCamo?.[save.tank] || 'standard', up: save.onlineUp?.[save.tank], token })); };
+  ws.onopen = async () => { await window.ppSync?.(); if (net !== n) return; let token; try { token = localStorage.getItem('pp_token'); } catch (_) {} ws.send(JSON.stringify({ t: 'join', mode: team ? 'team' : 'ffa', code: roomCode, tank: save.tank, camo: camoOf(save.tank), up: save.tup?.[save.tank], types: save.tune?.[save.tank], token })); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 'welcome' || m.t === 'map') {
@@ -85,6 +85,7 @@ function onlineState(m) {
     save.onlineLv ||= {};
     if (save.onlineLv[id] !== m.lv[0]) { save.onlineLv[id] = m.lv[0]; persist(); }
     net.lv = m.lv;
+    save.onlineXp = m.tx;
   } roundInfo(m); net.dead = m.dead; net.team = m.team; net.pts = m.pts; G.flags = m.flags;
   G.enemies = [];
   for (const [id, x, y, ang, tur, hp, maxHp, tank, camo, name, safe, team] of m.p) {

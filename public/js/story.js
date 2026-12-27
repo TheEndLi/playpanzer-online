@@ -161,22 +161,6 @@ artyBtn.onclick = artillery;
 backBtn.onclick = () => G.story === 2 ? ending(G.dead) : finish('Rückzug', 'Die Mission ist gescheitert.', false);
 setInterval(() => { const on = G?.mode === 'story' && !G.over && !G.paused; bar.style.display = on ? 'flex' : 'none'; if (on) artyBtn.textContent = `Artillerie (${op().arty})`; }, 250);
 
-// Werkstatt: ein Punkt pro Online-Level, je Panzer getrennt
-const UPS = ['Panzerung (+4 % Leben)', 'Kanone (+4 % Schaden)', 'Motor (+3 % Tempo)', 'Ladeautomat (+3 % Feuerrate)'];
-const CAMO_LV = { standard: 1, nato: 3, desert: 5, arctic: 8, urban: 11, carbon: 14, flame: 17, hex: 20 };
-function workshop() {
-  const id = save.tank, lvl = save.onlineLv?.[id] || 1, up = ((save.onlineUp ||= {})[id] ||= [0, 0, 0, 0]);
-  const free = lvl - 1 - up.reduce((a, b) => a + b, 0), camo = (save.onlineCamo ||= {})[id] || 'standard';
-  const rank = ['Rekrut', 'Gefreiter', 'Feldwebel', 'Leutnant', 'Kommandant'][Math.min(4, Math.floor(lvl / 5))];
-  const d = overlay(`<h2>Online-Werkstatt: ${escHtml(id)}</h2><p>${rank}, Level ${lvl}/20. Freie Punkte: ${free}</p>`
-    + UPS.map((n, i) => `<button class="btn" data-u="${i}" ${free < 1 || up[i] >= 5 ? 'disabled' : ''}>${n} ${'■'.repeat(up[i])}${'□'.repeat(5 - up[i])}</button>`).join('')
-    + '<button class="btn" data-r>Punkte zurücksetzen</button><h3>Tarnungen</h3>'
-    + Object.entries(CAMO_LV).map(([c, l]) => `<button class="btn ${c === camo ? 'primary' : ''}" data-c="${c}" ${lvl < l ? 'disabled style="opacity:.4"' : ''} ><span style="display:inline-block;width:18px;height:12px;background:${CAMOS[c].col}"></span> ${c}${lvl < l ? ` (ab Level ${l})` : ''}</button>`).join(''));
-  const redo = () => { persist(); workshop(); };
-  d.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { up[+b.dataset.u]++; redo(); });
-  d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { save.onlineCamo[id] = b.dataset.c; redo(); });
-  d.querySelector('[data-r]').onclick = () => { up.fill(0); redo(); };
-}
 
 // ZWISCHENSEQUENZEN: [Bild, Sprecher, Text]
 const SCENES = {
@@ -235,4 +219,36 @@ function cut(scenes) {
   next.onclick = () => n < list.length ? add() : close();
   skip.onclick = close;
   add();
+}
+
+// ONLINE-PROFIL: eigene Panzer, Münzen und Ausbauten; dieselbe Werkstatt wie offline
+const KEYS = ['credits', 'gold', 'tank', 'camo', 'tune', 'tup', 'up', 'st', 'unlockedTanks', 'unlockedCamos'];
+const NEED = { scout_1: 0, scout_5: 500, med_1: 1500, med_3: 3000, hvy_3: 5000, hvy_5: 8000, spc_3: 12000, spc_4: 18000 };
+const pick = () => Object.fromEntries(KEYS.map(k => [k, save[k]]));
+let offlineData = null;
+const basePersist = persist;
+persist = () => {
+  if (!offlineData) return basePersist();
+  const cur = pick(); Object.assign(save, offlineData); save.online = cur; basePersist(); Object.assign(save, cur);
+};
+function enterOnline() {
+  if (offlineData) return;
+  offlineData = pick(); window.ppOnline = true;
+  const xp = save.onlineXp || 0;
+  Object.assign(save, { credits: 0, gold: 0, tank: 'scout_1', camo: 'standard', tune: {}, tup: {}, unlockedCamos: ['standard'], ...save.online,
+    up: {}, st: { wave: Math.floor(xp / 500), bosses: Math.floor(xp / 3000), kills: 0, waves: 0, rounds: 0 },
+    unlockedTanks: Object.keys(NEED).filter(id => xp >= NEED[id]) });
+}
+function leaveOnline() {
+  if (!offlineData) return;
+  save.online = pick(); Object.assign(save, offlineData); offlineData = null; window.ppOnline = false; basePersist();
+}
+const baseStart = startGame, baseMenu = menu;
+startGame = mode => { if (mode === 'online' || mode === 'team') enterOnline(); else leaveOnline(); baseStart(mode); };
+menu = (...args) => { leaveOnline(); return baseMenu(...args); };
+function workshop() {
+  const xp = save.onlineXp || 0, cur = save.online?.tank || 'scout_1';
+  const d = overlay(`<h2>Online-Werkstatt</h2><p>${xp} Online-EP. Panzer schaltest du nur durch Erfolge online frei.</p>`
+    + Object.keys(NEED).map(id => `<button class="btn ${id === cur ? 'primary' : ''}" data-t="${id}" ${xp < NEED[id] ? 'disabled style="opacity:.4"' : ''}>${tankName(id)} · Level ${save.onlineLv?.[id] || 1}${xp < NEED[id] ? ` (ab ${NEED[id]} EP)` : ''}</button>`).join(''));
+  d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { d.remove(); enterOnline(); save.tank = b.dataset.t; persist(); openGarage(); });
 }

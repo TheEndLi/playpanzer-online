@@ -502,3 +502,7 @@ body, button { -webkit-user-select: none; user-select: none; -webkit-touch-callo
 input, textarea { -webkit-user-select: text; user-select: text; }
 @media (pointer: coarse) { button { touch-action: manipulation; } }
 #fireBtn { display: none; position: fixed; z-index: 70; right: calc(20px + env(safe-area-inset-right, 0px)); bottom: calc(36px + env(safe-area-inset-bottom, 0px)); width: 104px; height: 104px; border-radius: 50%; border: 3px solid #fff9; background: #d63a30cc; color: #fff; font: 900 20px 'Barlow Condensed', system-ui; touch-action: none; }
+/* Große Startknöpfe: Stahlplatte mit Warnstreifen */
+.fight-btn { border: 3px solid #111 !important; border-radius: 6px !important; background: linear-gradient(#c8862a, #8f4f12) !important; color: #fff !important; box-shadow: 0 6px 0 #3a2008 !important; border-bottom: 10px solid transparent !important; border-image: repeating-linear-gradient(45deg, #111 0 10px, #ffc21a 10px 20px) 10 !important; text-shadow: 0 2px 0 #000; }
+.fight-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #3a2008 !important; }
+.fight-btn.campaign { background: linear-gradient(#56713f, #28381d) !important; width: 100%; min-height: 130px; }

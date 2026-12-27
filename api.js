@@ -84,5 +84,6 @@ module.exports = db => {
   // Online-EP je Panzer, nur der Server schreibt sie
   const getXp = async (name, tank) => (await db('SELECT xp FROM online_tanks WHERE name = ? AND tank = ?', [name, tank]))[0]?.xp || 0;
   const addXp = (name, tank, xp) => db('INSERT INTO online_tanks (name, tank, xp) VALUES (?, ?, ?) ON CONFLICT (name, tank) DO UPDATE SET xp = online_tanks.xp + excluded.xp', [name, tank, xp]).catch(e => console.error('EP:', e.message));
-  return { handle, bySession, count, getXp, addXp };
+  const total = async name => Number((await db('SELECT SUM(xp) AS s FROM online_tanks WHERE name = ?', [name]))[0]?.s || 0);
+  return { handle, bySession, count, getXp, addXp, total };
 };

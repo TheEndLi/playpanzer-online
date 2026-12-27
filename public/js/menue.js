@@ -305,7 +305,7 @@
       const tabs = [['ups', 'Upgrades'], ...Object.entries(UPGRADES).map(([k, v]) => [k, v[0]]), ...Object.entries(TYPES).map(([k, v]) => [k, v[0]]), ['parts', 'Anbauteile'], ['neon', 'Neon'], ['paint', 'Lackierung'], ['driver', 'Fahrer']];
       const groups = [['Upgrades', [['ups0', 'Angriff'], ['ups1', 'Schutz'], ['ups2', 'Tempo & Spezial']]],
         ['Bauteile', tabs.filter(x => UPGRADES[x[0]] || TYPES[x[0]])],
-        ['Aussehen', tabs.filter(x => ['parts', 'neon', 'paint', 'driver'].includes(x[0]))], ['Aufgaben', [['tasks', 'Aufgaben']]]];
+        ['Aussehen', tabs.filter(x => ['parts', 'neon', 'paint', 'driver'].includes(x[0]))], ['Aufgaben', [['tasks', 'Aufgaben']]]].filter(g => !(window.ppOnline && g[0] === 'Aufgaben'));
       const grp = groups.find(g => g[1].some(x => x[0] === tab));
       const line = html => `<div style="display:flex;gap:6px;flex-wrap:wrap">${html}</div>`;
       el.querySelector('#gTabs').style.flexDirection = 'column';

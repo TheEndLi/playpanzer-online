@@ -36,6 +36,8 @@
         <div class="tank-grid">${cardsHtml}</div>
         ${statusMsg ? `<div class="controls-hint" style="color:var(--accent)">${statusMsg}</div>` : ''}
       `;
+    } else if (currentTab === 'story') {
+      body = `<button class="fight-btn campaign" data-mode="story"><span>Operation Eiserner Keil</span><small>3 Missionen, Comicszenen, Stand: Mission ${(save.op?.m || 0) + 1}</small></button>`;
     } else if (currentTab === 'online') {
       body = onlineHtml();
     } else if (currentTab === 'slot') {
@@ -66,6 +68,7 @@
         <div class="tabs">
           <button class="tab-btn ${currentTab==='play'?'active':''}" data-tab="play">${tr.tabPlay}</button>
           <button class="tab-btn ${currentTab==='online'?'active':''}" data-tab="online">Online</button>
+          <button class="tab-btn ${currentTab==='story'?'active':''}" data-tab="story">Kampagne</button>
           <button class="tab-btn ${currentTab==='hangar'?'active':''}" data-tab="hangar">${tr.tabHangar}</button>
           <button class="tab-btn ${currentTab==='settings'?'active':''}" data-tab="settings">${tr.tabSettings}</button>
           <button class="tab-btn ${currentTab==='shop'?'active':''}" data-tab="shop">Shop</button>

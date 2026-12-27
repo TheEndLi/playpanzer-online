@@ -65,20 +65,29 @@ function getRoom(team, code) {
 const info = () => ({ walls: WALLS, bushes: BUSHES, goal: room.team ? WIN : GOAL, w: W, h: H, style: room.team ? TMAPS[room.map].style : 0, map: room.team ? TMAPS[room.map].name : '' });
 // Online-Level 1–20 je Panzer: pro Level +2 % Leben und Schaden
 const levelOf = xp => Math.min(20, 1 + Math.floor(Math.sqrt(xp / 100)));
-const CAMO_LV = { standard: 1, nato: 3, desert: 5, arctic: 8, urban: 11, carbon: 14, flame: 17, hex: 20 };
+const NEED = { scout_1: 0, scout_5: 500, med_1: 1500, med_3: 3000, hvy_3: 5000, hvy_5: 8000, spc_3: 12000, spc_4: 18000 };
+// Ausbauten wie in der Offline-Werkstatt (Werte aus fortschritt.js und menue.js)
+const GEAR = { fast: { dmg: .55, rof: 2 }, triple: { dmg: .6, multi: 3, spread: .16 }, blast: { dmg: 1.1, rof: .7, blastR: 75 }, rail: { dmg: 2.2, rof: .45, pierce: 4 },
+  light: { hp: .85, spd: 1.15 }, comp: { hp: 1.35, spd: .9 }, react: { spd: .95 }, turbo: { spd: 1.15 }, jet: { spd: 1.3, hp: .9 } };
+function equip(p, up, types) {
+  const l = k => Math.max(0, Math.min(10, Math.floor(num(up?.[k]))));
+  p.baseHp *= 1 + .07 * l('hp'); p.baseDmg *= 1 + .06 * l('dmg'); p.spd *= 1 + .03 * l('spd'); p.rof *= 1 + .04 * l('rof');
+  for (const key of ['gunType', 'armorType', 'engineType']) {
+    const m = Object.hasOwn(GEAR, types?.[key]) ? GEAR[types[key]] : {};
+    p.baseHp *= m.hp || 1; p.baseDmg *= m.dmg || 1; p.spd *= m.spd || 1; p.rof *= m.rof || 1;
+    if (m.multi) { p.multi = Math.max(p.multi, m.multi); p.spread = Math.max(p.spread, m.spread); }
+    if (m.blastR) p.blast = Math.max(p.blast, m.blastR);
+    if (m.pierce) p.pierce = Math.max(p.pierce, m.pierce);
+  }
+}
 function boost(p) {
   const l = levelOf(p.xp), f = 1 + (l - 1) * .01;
-  // Werkstatt: höchstens so viele Punkte wie Level - 1, je Wert maximal 5
-  let free = l - 1;
-  const u = [0, 1, 2, 3].map(i => { const v = Math.max(0, Math.min(5, free, Math.floor(num(p.up?.[i])))); free -= v; return v; });
-  p.spd = p.baseSpd * (1 + u[2] * .03); p.rof = p.baseRof * (1 + u[3] * .03);
-  p.camo = l >= (CAMO_LV[p.wish] || 99) ? p.wish : 'standard';
   if (l === p.lvl) return;
-  p.lvl = l; p.maxHp = Math.round(p.baseHp * f * (1 + u[0] * .04)); p.dmg = p.baseDmg * f * (1 + u[1] * .04);
+  p.lvl = l; p.maxHp = Math.round(p.baseHp * f); p.dmg = p.baseDmg * f;
 }
 function gain(p, xp) {
   if (!p || p.bot) return;
-  p.xp += xp; boost(p);
+  p.xp += xp; p.total += xp; boost(p);
   if (p.account) api.addXp(p.account, p.tank, xp);
 }
 function makePlayer(tank, extra) {
@@ -184,14 +193,17 @@ function connect(wss) {
         // Ein Konto kann nur einmal gleichzeitig spielen
         if (account && [...rooms.values()].flatMap(r => [...r.players.values()]).some(p => p.account === account.name)) return ws.send(JSON.stringify({ t: 'twice' }));
         const tank = Object.hasOwn(TANKS, m.tank) ? m.tank : 'scout_1';
-        if (!unlockedTanks(account).includes(tank)) return ws.send(JSON.stringify({ t: 'locked' }));
+        const total = account ? await api.total(account.name).catch(() => 0) : 0;
+        if (ws.readyState !== 1) return;
+        load(getRoom(m.mode === 'team', short(m.code, /^[A-Z0-9]{3,8}$/, '')));
+        if (total < NEED[tank]) return ws.send(JSON.stringify({ t: 'locked' }));
         const xp = account ? await api.getXp(account.name, tank).catch(() => 0) : 0;
         if (ws.readyState !== 1) return;
         load(getRoom(m.mode === 'team', short(m.code, /^[A-Z0-9]{3,8}$/, '')));
         const humans = t => [...players.values()].filter(p => !p.bot && p.team === t).length;
         me = makePlayer(tank, { ws, account: account?.name, name: account ? account.shown : 'Gast ' + (100 + Math.floor(Math.random() * 900)),
           camo: short(m.camo, /^[a-z]{1,16}$/, 'standard'), room, team: room.team ? ((room.code ? humans(0) < 5 : humans(0) <= humans(1)) ? 0 : 1) : undefined });
-        Object.assign(me, { xp, baseHp: me.maxHp, baseDmg: me.dmg, baseSpd: me.spd, baseRof: me.rof, wish: me.camo, up: Array.isArray(m.up) ? m.up : [] }); boost(me);
+        Object.assign(me, { xp, total, baseHp: me.maxHp, baseDmg: me.dmg }); equip(me, m.up, m.types); boost(me);
         players.set(me.id, me); spawn(me); if (room.team) fillBots();
         joining = false;
         ws.send(JSON.stringify({ t: 'welcome', id: me.id, ...info() }));
@@ -291,7 +303,7 @@ function send() {
     const see = all.filter(o => o.hp > 0 && (o === me || (room.team && o.team === me.team) || o.reveal > 0 || !inBush(o) || Math.hypot(o.x - me.x, o.y - me.y) < 150));
     me.ws.send(JSON.stringify({ t: 's', winner, score, dead: me.hp <= 0 ? Math.ceil(me.dead) : 0, booms,
       p: see.map(o => [o.id, Math.round(o.x), Math.round(o.y), +o.ang.toFixed(2), +o.tur.toFixed(2), Math.ceil(o.hp), o.maxHp, o.tank, o.camo, o.name, o.safe > 0 ? 1 : 0, o.team ?? -1]),
-      k: room.feed || [], hit: me.hit ? 1 : 0, lv: [me.lvl, me.xp], ...(winT > 0 && { end: all.map(p => [p.name, p.k, p.d, p.caps || 0, p.team ?? -1, p.id]).sort((a, b) => b[1] + b[3] - a[1] - a[3]) }),
+      k: room.feed || [], hit: me.hit ? 1 : 0, lv: [me.lvl, me.xp], tx: me.total, ...(winT > 0 && { end: all.map(p => [p.name, p.k, p.d, p.caps || 0, p.team ?? -1, p.id]).sort((a, b) => b[1] + b[3] - a[1] - a[3]) }),
       ...(room.team && { team: me.team, pts: room.pts.map(Math.floor), flags: room.flags.map(f => [f.x, f.y, f.owner, +f.v.toFixed(2)]) }),
       b: bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.r, b.col, b.by]) }));
     me.hit = false;

@@ -517,6 +517,10 @@ body, button { -webkit-user-select: none; user-select: none; -webkit-touch-callo
 input, textarea { -webkit-user-select: text; user-select: text; }
 @media (pointer: coarse) { button { touch-action: manipulation; } }
 #fireBtn { display: none; position: fixed; z-index: 70; right: calc(20px + env(safe-area-inset-right, 0px)); bottom: calc(36px + env(safe-area-inset-bottom, 0px)); width: 104px; height: 104px; border-radius: 50%; border: 3px solid #fff9; background: #d63a30cc; color: #fff; font: 900 20px 'Barlow Condensed', system-ui; touch-action: none; }
+/* Große Startknöpfe: Stahlplatte mit Warnstreifen */
+.fight-btn { border: 3px solid #111 !important; border-radius: 6px !important; background: linear-gradient(#c8862a, #8f4f12) !important; color: #fff !important; box-shadow: 0 6px 0 #3a2008 !important; border-bottom: 10px solid transparent !important; border-image: repeating-linear-gradient(45deg, #111 0 10px, #ffc21a 10px 20px) 10 !important; text-shadow: 0 2px 0 #000; }
+.fight-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #3a2008 !important; }
+.fight-btn.campaign { background: linear-gradient(#56713f, #28381d) !important; width: 100%; min-height: 130px; }
 </style>
 </head>
 <body>
@@ -1956,7 +1960,7 @@ function onlineHtml() {
     <input id="roomCode" maxlength="8" placeholder="Raumcode für Freunde (3–8 Zeichen, optional)" onkeydown="event.stopPropagation()" style="width:100%;padding:12px;font-size:16px">
     ${onlineCard('online', x[0], 'Jeder für sich: Wer zuerst 15 Abschüsse hat, gewinnt.')}
     ${onlineCard('team', '5 vs 5', 'Erobert die Flaggen A, B und C. 300 Punkte gewinnen.')}
-    <div class="controls-hint">Online-Level von ${escHtml(save.tank)}: ${save.onlineLv?.[save.tank] || 1} / 20 (getrennt von offline)</div>
+    <div class="controls-hint">Online-Level von ${escHtml(tankName(save.online?.tank || 'scout_1'))}: ${save.onlineLv?.[save.online?.tank || 'scout_1'] || 1} / 20 (getrennt von offline)</div>
     <button class="btn" onclick="workshop()" style="width:100%">🔧 Online-Werkstatt</button>
     <div class="camos-box"><strong>${x[2]}</strong><div id="ranking">…</div></div>`;
 }
@@ -1990,7 +1994,7 @@ function onlineStart(team) {
   load = LT; hideMenu(); topbar.style.display = 'none'; hudBtns.style.display = 'flex';
   const ws = new WebSocket(SERVER.replace(/^http/, 'ws'));
   const n = net = { ws, note: ot()[8], score: [], sent: 0 };
-  ws.onopen = async () => { await window.ppSync?.(); if (net !== n) return; let token; try { token = localStorage.getItem('pp_token'); } catch (_) {} ws.send(JSON.stringify({ t: 'join', mode: team ? 'team' : 'ffa', code: roomCode, tank: save.tank, camo: save.onlineCamo?.[save.tank] || 'standard', up: save.onlineUp?.[save.tank], token })); };
+  ws.onopen = async () => { await window.ppSync?.(); if (net !== n) return; let token; try { token = localStorage.getItem('pp_token'); } catch (_) {} ws.send(JSON.stringify({ t: 'join', mode: team ? 'team' : 'ffa', code: roomCode, tank: save.tank, camo: camoOf(save.tank), up: save.tup?.[save.tank], types: save.tune?.[save.tank], token })); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 'welcome' || m.t === 'map') {
@@ -2012,6 +2016,7 @@ function onlineState(m) {
     save.onlineLv ||= {};
     if (save.onlineLv[id] !== m.lv[0]) { save.onlineLv[id] = m.lv[0]; persist(); }
     net.lv = m.lv;
+    save.onlineXp = m.tx;
   } roundInfo(m); net.dead = m.dead; net.team = m.team; net.pts = m.pts; G.flags = m.flags;
   G.enemies = [];
   for (const [id, x, y, ang, tur, hp, maxHp, tank, camo, name, safe, team] of m.p) {
@@ -2537,7 +2542,7 @@ function onlineCard(mode, title, text) {
       const tabs = [['ups', 'Upgrades'], ...Object.entries(UPGRADES).map(([k, v]) => [k, v[0]]), ...Object.entries(TYPES).map(([k, v]) => [k, v[0]]), ['parts', 'Anbauteile'], ['neon', 'Neon'], ['paint', 'Lackierung'], ['driver', 'Fahrer']];
       const groups = [['Upgrades', [['ups0', 'Angriff'], ['ups1', 'Schutz'], ['ups2', 'Tempo & Spezial']]],
         ['Bauteile', tabs.filter(x => UPGRADES[x[0]] || TYPES[x[0]])],
-        ['Aussehen', tabs.filter(x => ['parts', 'neon', 'paint', 'driver'].includes(x[0]))], ['Aufgaben', [['tasks', 'Aufgaben']]]];
+        ['Aussehen', tabs.filter(x => ['parts', 'neon', 'paint', 'driver'].includes(x[0]))], ['Aufgaben', [['tasks', 'Aufgaben']]]].filter(g => !(window.ppOnline && g[0] === 'Aufgaben'));
       const grp = groups.find(g => g[1].some(x => x[0] === tab));
       const line = html => `<div style="display:flex;gap:6px;flex-wrap:wrap">${html}</div>`;
       el.querySelector('#gTabs').style.flexDirection = 'column';
@@ -2858,7 +2863,7 @@ function modeCard(m, tr) {
   const diff=()=>DIFF[save.diff??1]||DIFF[1];
   function playHtml(tr,modeBtns){
     const big=(attr,txt,sub,on)=>`<button class="btn ${on?'primary':''}" ${attr} style="width:100%;margin-bottom:10px">${txt}${sub?`<small>${sub}</small>`:''}</button>`;
-    if(!step){periods();const s=save.ch.day;return levelHtml()+`<button class="fight-btn" data-step="1"><span>Gefecht starten</span><small>Panzer, Schwierigkeit und Modus wählen</small></button><button class="fight-btn" data-mode="story"><span>Kampagne</span><small>Operation Eiserner Keil, 3 Missionen</small></button>`+big('data-garage="1"','Tuning-Werkstatt','Upgrades, Panzer, Aussehen, Aufgaben')+`<div class="camos-box"><strong>Tägliche Aufgaben</strong>${TASKS.day.map((q,i)=>{const n=Math.min(q[1],s.n[q[0]]||0);return `<div class="setting-row" style="flex-wrap:wrap"><span>${q[3]}</span><span>${s.done[i]?'✓ erhalten':`${n}/${q[1]} · ${q[2]} ${ICONS.coin}`}</span><progress max="${q[1]}" value="${n}" style="width:100%;accent-color:#ffae1a"></progress></div>`;}).join('')}</div>`;}
+    if(!step){periods();const s=save.ch.day;return levelHtml()+`<button class="fight-btn" data-step="1"><span>Gefecht starten</span><small>Panzer, Schwierigkeit und Modus wählen</small></button>`+big('data-garage="1"','Tuning-Werkstatt','Upgrades, Panzer, Aussehen, Aufgaben')+`<div class="camos-box"><strong>Tägliche Aufgaben</strong>${TASKS.day.map((q,i)=>{const n=Math.min(q[1],s.n[q[0]]||0);return `<div class="setting-row" style="flex-wrap:wrap"><span>${q[3]}</span><span>${s.done[i]?'✓ erhalten':`${n}/${q[1]} · ${q[2]} ${ICONS.coin}`}</span><progress max="${q[1]}" value="${n}" style="width:100%;accent-color:#ffae1a"></progress></div>`;}).join('')}</div>`;}
     const chips=['Panzer','Schwierigkeit','Modus'].map((n,i)=>`<button class="camo-btn ${step===i+1?'active':''}" ${i+1<=step?`data-step="${i+1}"`:'disabled style="opacity:.4"'}>${i+1}. ${n}</button>`).join('');
     const head=`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px"><button class="camo-btn" data-step="${step-1}">Zurück</button>${chips}</div><div class="controls-hint">${tankName(save.tank)}${step>2?' · '+diff()[0]:''}</div>`;
     const bar=(n,v)=>`<div class="stat-row"><span>${n}</span><div class="stat-bar"><div class="stat-fill" style="width:${Math.min(100,v)}%"></div></div></div>`;
@@ -2987,6 +2992,8 @@ function modeCard(m, tr) {
         <div class="tank-grid">${cardsHtml}</div>
         ${statusMsg ? `<div class="controls-hint" style="color:var(--accent)">${statusMsg}</div>` : ''}
       `;
+    } else if (currentTab === 'story') {
+      body = `<button class="fight-btn campaign" data-mode="story"><span>Operation Eiserner Keil</span><small>3 Missionen, Comicszenen, Stand: Mission ${(save.op?.m || 0) + 1}</small></button>`;
     } else if (currentTab === 'online') {
       body = onlineHtml();
     } else if (currentTab === 'slot') {
@@ -3017,6 +3024,7 @@ function modeCard(m, tr) {
         <div class="tabs">
           <button class="tab-btn ${currentTab==='play'?'active':''}" data-tab="play">${tr.tabPlay}</button>
           <button class="tab-btn ${currentTab==='online'?'active':''}" data-tab="online">Online</button>
+          <button class="tab-btn ${currentTab==='story'?'active':''}" data-tab="story">Kampagne</button>
           <button class="tab-btn ${currentTab==='hangar'?'active':''}" data-tab="hangar">${tr.tabHangar}</button>
           <button class="tab-btn ${currentTab==='settings'?'active':''}" data-tab="settings">${tr.tabSettings}</button>
           <button class="tab-btn ${currentTab==='shop'?'active':''}" data-tab="shop">Shop</button>
@@ -3464,22 +3472,6 @@ artyBtn.onclick = artillery;
 backBtn.onclick = () => G.story === 2 ? ending(G.dead) : finish('Rückzug', 'Die Mission ist gescheitert.', false);
 setInterval(() => { const on = G?.mode === 'story' && !G.over && !G.paused; bar.style.display = on ? 'flex' : 'none'; if (on) artyBtn.textContent = `Artillerie (${op().arty})`; }, 250);
 
-// Werkstatt: ein Punkt pro Online-Level, je Panzer getrennt
-const UPS = ['Panzerung (+4 % Leben)', 'Kanone (+4 % Schaden)', 'Motor (+3 % Tempo)', 'Ladeautomat (+3 % Feuerrate)'];
-const CAMO_LV = { standard: 1, nato: 3, desert: 5, arctic: 8, urban: 11, carbon: 14, flame: 17, hex: 20 };
-function workshop() {
-  const id = save.tank, lvl = save.onlineLv?.[id] || 1, up = ((save.onlineUp ||= {})[id] ||= [0, 0, 0, 0]);
-  const free = lvl - 1 - up.reduce((a, b) => a + b, 0), camo = (save.onlineCamo ||= {})[id] || 'standard';
-  const rank = ['Rekrut', 'Gefreiter', 'Feldwebel', 'Leutnant', 'Kommandant'][Math.min(4, Math.floor(lvl / 5))];
-  const d = overlay(`<h2>Online-Werkstatt: ${escHtml(id)}</h2><p>${rank}, Level ${lvl}/20. Freie Punkte: ${free}</p>`
-    + UPS.map((n, i) => `<button class="btn" data-u="${i}" ${free < 1 || up[i] >= 5 ? 'disabled' : ''}>${n} ${'■'.repeat(up[i])}${'□'.repeat(5 - up[i])}</button>`).join('')
-    + '<button class="btn" data-r>Punkte zurücksetzen</button><h3>Tarnungen</h3>'
-    + Object.entries(CAMO_LV).map(([c, l]) => `<button class="btn ${c === camo ? 'primary' : ''}" data-c="${c}" ${lvl < l ? 'disabled style="opacity:.4"' : ''} ><span style="display:inline-block;width:18px;height:12px;background:${CAMOS[c].col}"></span> ${c}${lvl < l ? ` (ab Level ${l})` : ''}</button>`).join(''));
-  const redo = () => { persist(); workshop(); };
-  d.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { up[+b.dataset.u]++; redo(); });
-  d.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { save.onlineCamo[id] = b.dataset.c; redo(); });
-  d.querySelector('[data-r]').onclick = () => { up.fill(0); redo(); };
-}
 
 // ZWISCHENSEQUENZEN: [Bild, Sprecher, Text]
 const SCENES = {
@@ -3538,6 +3530,38 @@ function cut(scenes) {
   next.onclick = () => n < list.length ? add() : close();
   skip.onclick = close;
   add();
+}
+
+// ONLINE-PROFIL: eigene Panzer, Münzen und Ausbauten; dieselbe Werkstatt wie offline
+const KEYS = ['credits', 'gold', 'tank', 'camo', 'tune', 'tup', 'up', 'st', 'unlockedTanks', 'unlockedCamos'];
+const NEED = { scout_1: 0, scout_5: 500, med_1: 1500, med_3: 3000, hvy_3: 5000, hvy_5: 8000, spc_3: 12000, spc_4: 18000 };
+const pick = () => Object.fromEntries(KEYS.map(k => [k, save[k]]));
+let offlineData = null;
+const basePersist = persist;
+persist = () => {
+  if (!offlineData) return basePersist();
+  const cur = pick(); Object.assign(save, offlineData); save.online = cur; basePersist(); Object.assign(save, cur);
+};
+function enterOnline() {
+  if (offlineData) return;
+  offlineData = pick(); window.ppOnline = true;
+  const xp = save.onlineXp || 0;
+  Object.assign(save, { credits: 0, gold: 0, tank: 'scout_1', camo: 'standard', tune: {}, tup: {}, unlockedCamos: ['standard'], ...save.online,
+    up: {}, st: { wave: Math.floor(xp / 500), bosses: Math.floor(xp / 3000), kills: 0, waves: 0, rounds: 0 },
+    unlockedTanks: Object.keys(NEED).filter(id => xp >= NEED[id]) });
+}
+function leaveOnline() {
+  if (!offlineData) return;
+  save.online = pick(); Object.assign(save, offlineData); offlineData = null; window.ppOnline = false; basePersist();
+}
+const baseStart = startGame, baseMenu = menu;
+startGame = mode => { if (mode === 'online' || mode === 'team') enterOnline(); else leaveOnline(); baseStart(mode); };
+menu = (...args) => { leaveOnline(); return baseMenu(...args); };
+function workshop() {
+  const xp = save.onlineXp || 0, cur = save.online?.tank || 'scout_1';
+  const d = overlay(`<h2>Online-Werkstatt</h2><p>${xp} Online-EP. Panzer schaltest du nur durch Erfolge online frei.</p>`
+    + Object.keys(NEED).map(id => `<button class="btn ${id === cur ? 'primary' : ''}" data-t="${id}" ${xp < NEED[id] ? 'disabled style="opacity:.4"' : ''}>${tankName(id)} · Level ${save.onlineLv?.[id] || 1}${xp < NEED[id] ? ` (ab ${NEED[id]} EP)` : ''}</button>`).join(''));
+  d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { d.remove(); enterOnline(); save.tank = b.dataset.t; persist(); openGarage(); });
 }
 </script>
 </body>
