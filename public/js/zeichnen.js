@@ -2,7 +2,7 @@
   // --- ZEICHNEN (TOP-DOWN & EGO-PERSPEKTIVE) ---
   function draw() {
     if (G && save.shake === false) G.shake = 0;
-    specBtn.style.display = G && !G.over && !G.paused && !G.perkChoices && load <= 0 ? 'block' : 'none';
+    specBtn.style.display = G && !G.over && !G.paused && !G.perkChoices && load <= 0 && G.mode !== 'online' ? 'block' : 'none';
     if (G) { const sp = SPECIALS[save.tank] || SPECIALS.scout_1, t = G.cool > 0 ? `${sp[0]} (${Math.ceil(G.cool)} s)` : `${sp[0]}${TOUCH ? '' : ' [E]'}`; if (specBtn.textContent !== t) specBtn.textContent = t; }
     box(0, 0, viewW, viewH, '#0d100c');
     if (!G) {
@@ -84,6 +84,7 @@
   function drawTopDown() {
     const sx = (Math.random() - 0.5) * (opt('shake') ? G.shake : 0), sy = (Math.random() - 0.5) * (opt('shake') ? G.shake : 0);
     X.save(); X.translate(viewW / 2, viewH / 2); X.scale(zoom(), zoom()); X.translate(sx - G.camX, sy - G.camY);
+    if (G.mode === 'online' && G.player.safe) G.shield = 1; else if (G.mode === 'online') G.shield = 0;
     if (!G.ground) G.ground = buildGround();
     X.drawImage(G.ground, 0, 0);
     X.strokeStyle = '#ffae1a55'; X.lineWidth = 4; X.strokeRect(0, 0, WORLD_W, WORLD_H);
@@ -98,10 +99,10 @@
       // Höhe: Dach wird vom Bildmittelpunkt weg verschoben
       const lx = (w.x + w.w / 2 - G.camX) * .07, ly = (w.y + w.h / 2 - G.camY) * .07 - 10;
       const c = [[w.x, w.y], [w.x + w.w, w.y], [w.x + w.w, w.y + w.h], [w.x, w.y + w.h]];
-      box(w.x, w.y, w.w, w.h, curMap()[4]);
-      c.forEach(([ax, ay], i) => { const [bx, by] = c[(i + 1) % 4]; X.beginPath(); X.moveTo(ax, ay); X.lineTo(bx, by); X.lineTo(bx + lx, by + ly); X.lineTo(ax + lx, ay + ly); X.closePath(); X.fillStyle = curMap()[4]; X.fill(); X.fillStyle = i % 2 ? '#0006' : '#0003'; X.fill(); });
+      box(w.x, w.y, w.w, w.h, (MAPS[G.map] || curMap())[4]);
+      c.forEach(([ax, ay], i) => { const [bx, by] = c[(i + 1) % 4]; X.beginPath(); X.moveTo(ax, ay); X.lineTo(bx, by); X.lineTo(bx + lx, by + ly); X.lineTo(ax + lx, ay + ly); X.closePath(); X.fillStyle = (MAPS[G.map] || curMap())[4]; X.fill(); X.fillStyle = i % 2 ? '#0006' : '#0003'; X.fill(); });
       X.save(); X.translate(lx, ly);
-      box(w.x, w.y, w.w, w.h, curMap()[4]);
+      box(w.x, w.y, w.w, w.h, (MAPS[G.map] || curMap())[4]);
       box(w.x + 5, w.y + 5, w.w - 10, w.h - 10, '#0004');
       const flat = w.w > w.h;
       for (let k = 26; k < (flat ? w.w : w.h); k += 26) box(flat ? w.x + k : w.x + 5, flat ? w.y + 5 : w.y + k, flat ? 2 : w.w - 10, flat ? w.h - 10 : 2, '#0005');
@@ -119,8 +120,9 @@
     for (const rg of G.rings) { X.save(); X.strokeStyle = rg.col; X.globalAlpha = Math.max(0, rg.life / rg.maxLife); X.lineWidth = 5; X.beginPath(); X.arc(rg.x, rg.y, rg.r, 0, TAU); X.stroke(); X.restore(); }
     for (const e of G.enemies) {
       if (e.drone) { drawDrone(e.x, e.y, '#ff4fb0', e === G.lock); continue; }
-      X.save(); X.translate(e.x, e.y); X.fillStyle = '#0006'; X.beginPath(); X.ellipse(e.look === 'heli' ? 30 : 8, e.look === 'heli' ? 40 : 11, e.r, e.r * .8, 0, 0, TAU); X.fill(); if (e.look) drawFoe(e); else (noCrew = true), art(X, e.r, e.col, e.isBoss ? 'hvy_1' : ({ scout: 'scout_1', flanker: 'scout_4', bomber: 'spc_2', sniper: 'spc_1', shield: 'hvy_3', volley: 'spc_4', mine: 'med_2', hunter: 'med_5', colossus: 'hvy_2', kamikaze: 'scout_2' }[e.type] || 'med_1'), e.ang, e.tur, 'standard');
-      { const bw = Math.max(34, e.r * 2), y = -e.r - 14; box(-bw / 2 - 1, y - 1, bw + 2, 9, '#000c'); box(-bw / 2, y, bw * Math.max(0, e.hp / e.maxHp), 7, e.isBoss ? '#ffae1a' : '#e8453c'); X.fillStyle = '#fff'; X.font = 'bold 12px sans-serif'; X.textAlign = 'center'; X.fillText(Math.ceil(e.hp), 0, y - 4); X.textAlign = 'left'; }
+      X.save(); X.translate(e.x, e.y); X.fillStyle = '#0006'; X.beginPath(); X.ellipse(e.look === 'heli' ? 30 : 8, e.look === 'heli' ? 40 : 11, e.r, e.r * .8, 0, 0, TAU); X.fill(); if (e.tankId) art(X, e.r, CAMOS[e.camo].col, e.tankId, e.ang, e.tur, e.camo); else if (e.look) drawFoe(e); else (noCrew = true), art(X, e.r, e.col, e.isBoss ? 'hvy_1' : ({ scout: 'scout_1', flanker: 'scout_4', bomber: 'spc_2', sniper: 'spc_1', shield: 'hvy_3', volley: 'spc_4', mine: 'med_2', hunter: 'med_5', colossus: 'hvy_2', kamikaze: 'scout_2' }[e.type] || 'med_1'), e.ang, e.tur, 'standard');
+      { const bw = Math.max(34, e.r * 2), y = -e.r - 14; box(-bw / 2 - 1, y - 1, bw + 2, 9, '#000c'); box(-bw / 2, y, bw * Math.max(0, e.hp / e.maxHp), 7, e.isBoss ? '#ffae1a' : '#e8453c'); X.fillStyle = '#fff'; X.font = 'bold 12px sans-serif'; X.textAlign = 'center'; X.fillText(e.name || Math.ceil(e.hp), 0, y - 4);
+        if (e.safe) { X.strokeStyle = '#7ee8ff'; X.lineWidth = 3; X.beginPath(); X.arc(0, 0, e.r * 1.6, 0, TAU); X.stroke(); } X.textAlign = 'left'; }
       if (e.flash > 0) { X.fillStyle = '#ffffffaa'; X.beginPath(); X.arc(0, 0, e.r, 0, TAU); X.fill(); }
       if (e === G.lock) { X.strokeStyle = '#ffe27a'; X.lineWidth = 3; X.setLineDash([9, 7]); X.beginPath(); X.arc(0, 0, e.r + 11, 0, TAU); X.stroke(); X.setLineDash([]); }
       X.restore();

@@ -19,9 +19,7 @@
     const curTank = TANKS[save.tank] || TANKS.scout_1;
     let body = '';
     if (currentTab === 'play') {
-      const modeBtns = ['survival', 'bossrush'].map((m, i) => { const lock = m === 'bossrush' && !rushOpen(); return `
-        <button class="btn ${i === 0 ? 'primary' : ''}" ${lock ? 'disabled style="opacity:.5"' : `data-mode="${m}"`}><img src="${modeImg(m)}" alt="" style="width:96px;height:64px;float:left;margin-right:10px;border-radius:4px">${tr.modes[m][0]}<small>${lock ? `Gesperrt: Besiege alle Bosse im Überleben (${beaten().length}/${BOSSES.length})` : tr.modes[m][1]}</small></button>
-      `; }).join('');
+      const modeBtns = ['survival', 'bossrush', 'online'].map(m => modeCard(m, tr)).join('');
       body = playHtml(tr, modeBtns);
     } else if (currentTab === 'hangar') {
       const catHtml = Object.keys(tr.categories).map(c => `<button class="cat-btn ${currentCat === c ? 'active' : ''}" data-cat="${c}">${tr.categories[c]}</button>`).join('');

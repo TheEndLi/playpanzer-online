@@ -214,7 +214,7 @@
   if (TOUCH) { specBtn.style.left = 'auto'; specBtn.style.transform = 'none'; specBtn.style.right = '12px'; specBtn.style.bottom = 'calc(190px + env(safe-area-inset-bottom,0px))'; }
   specBtn.onclick = () => { useSpecial(); specBtn.blur(); };
   document.body.appendChild(specBtn);
-  window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'e') useSpecial(); if ((k === 'escape' || k === 'p') && G && load <= 0 && !document.getElementById('dev')) pauseBtn.click(); });
+  window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (k === 'e') useSpecial(); });
 
   // --- SCHLAUE BOTS ---
   function sees(a, b) {

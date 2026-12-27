@@ -495,16 +495,19 @@
 .mode-card .shell{position:absolute;left:100px;bottom:36px;width:14px;height:5px;border-radius:3px;background:#ffd23f;box-shadow:-8px 0 8px #ff7b1a;animation:fly 1.6s linear infinite}
 .mode-card .boom{position:absolute;right:42px;bottom:24px;width:28px;height:28px;border-radius:50%;background:radial-gradient(#fff,#ffb020 45%,transparent 70%);animation:boom 1.6s linear infinite}
 .mode-card .info{display:block;padding:10px 12px}.mode-card b{display:block;font-size:22px;text-transform:uppercase}.mode-card small{opacity:.75}
-.fight-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;width:100%;min-height:112px;margin:6px 0 14px;padding:18px 16px;border:3px solid #ffe27a;border-radius:6px;cursor:pointer;color:#1a1206;background:repeating-linear-gradient(135deg,#1a1206 0 14px,#ffae1a 14px 28px) top/100% 10px no-repeat,repeating-linear-gradient(135deg,#1a1206 0 14px,#ffae1a 14px 28px) bottom/100% 10px no-repeat,linear-gradient(#ffc23d,#f08a00);box-shadow:0 6px 0 #8a4b00;font-family:'Black Ops One',Impact,sans-serif;text-transform:uppercase}
-.fight-btn span{font-size:clamp(28px,7vw,44px);line-height:1.1}.fight-btn small{font:700 16px 'Barlow Condensed',system-ui,sans-serif;text-transform:none}
-.fight-btn:hover,.fight-btn:focus-visible{filter:brightness(1.1);outline:3px solid #fff;outline-offset:2px}.fight-btn:active{transform:translateY(5px);box-shadow:0 1px 0 #8a4b00}
+.fight-btn{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:160px;margin:10px 0 20px;padding:22px 16px;border:4px solid #ffe27a;border-radius:18px;cursor:pointer;color:#1a1206;background:linear-gradient(#ffd54a,#ff9d00 60%,#f06a00);box-shadow:0 8px 0 #8a3f00,0 0 22px #ffae1a88;font-family:'Black Ops One',Impact,sans-serif;text-transform:uppercase;animation:charge 1.6s ease-in-out infinite}
+.fight-btn::after{content:'';position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(100deg,transparent,#fff9,transparent);transform:translateX(-120%) skewX(-20deg);animation:shine 2.4s ease-in infinite;pointer-events:none}
+.fight-btn span{font-size:clamp(34px,9vw,60px);line-height:1.05}.fight-btn small{font:700 18px 'Barlow Condensed',system-ui,sans-serif;text-transform:none}
+.fight-btn:hover,.fight-btn:focus-visible{filter:brightness(1.12);outline:3px solid #fff;outline-offset:3px}.fight-btn:active{animation:none;transform:translateY(6px);box-shadow:0 2px 0 #8a3f00}
+@keyframes charge{50%{box-shadow:0 8px 0 #8a3f00,0 0 44px 10px #ffb720cc;transform:scale(1.015)}}
+@keyframes shine{55%,100%{transform:translateX(400%) skewX(-20deg)}}
 @keyframes rise{from{opacity:0;translate:0 18px}}
 @keyframes roll{to{translate:-42px 0}}
 @keyframes bob{to{translate:0 -2px}}
 @keyframes fly{0%{translate:0;opacity:1}55%{opacity:1}65%,100%{translate:110px 0;opacity:0}}
 @keyframes boom{0%,55%{scale:0;opacity:0}68%{scale:1.3;opacity:1}90%,100%{scale:1.8;opacity:0}}
 @keyframes pulse{50%{box-shadow:0 0 22px 4px #ffae1a;scale:1.02}}
-@media (prefers-reduced-motion:reduce){.mode-card,.mode-card *,.fight-btn{animation:none!important;transition:none}.mode-card .shell,.mode-card .boom{display:none}}
+@media (prefers-reduced-motion:reduce){.mode-card,.mode-card *,.fight-btn,.fight-btn::after{animation:none!important;transition:none}.mode-card .shell,.mode-card .boom{display:none}}
 </style>
 </head>
 <body>
@@ -542,7 +545,7 @@
     de: {
       title: 'Playpanzer',
       subtitle: 'Top-Down Panzer-Arcade',
-      tabPlay: 'Spielen',
+      tabPlay: 'Einsatz',
       tabHangar: 'Hangar',
       tabSettings: 'Einstellungen',
       loading: 'Lädt',
@@ -609,7 +612,7 @@
     en: {
       title: 'Playpanzer',
       subtitle: 'Top-Down Tank Arcade',
-      tabPlay: 'Play', tabHangar: 'Hangar', tabSettings: 'Settings',
+      tabPlay: 'Battle', tabHangar: 'Hangar', tabSettings: 'Settings',
       loading: 'Loading', refueling: 'Refueling tanks',
       tips: [
         'Aim near an enemy and the turret locks on.',
@@ -646,7 +649,7 @@
     },
     es: {
       title: 'Playpanzer', subtitle: 'Arcade de Tanques Top-Down',
-      tabPlay: 'Jugar', tabHangar: 'Hangar', tabSettings: 'Ajustes',
+      tabPlay: 'Combate', tabHangar: 'Hangar', tabSettings: 'Ajustes',
       loading: 'Cargando', refueling: 'Repostando tanques',
       tips: ['Apunta cerca de un enemigo y la torreta lo fija.', 'Pocos bots activos, 15 tipos de enemigos.', 'Los arbustos te ocultan hasta que disparas.', 'Desbloquea 8 tanques y 12 camuflajes.'],
       modes: {
@@ -675,7 +678,7 @@
     },
     fr: {
       title: 'Playpanzer', subtitle: 'Arcade de Chars Top-Down',
-      tabPlay: 'Jouer', tabHangar: 'Hangar', tabSettings: 'Paramètres',
+      tabPlay: 'Combat', tabHangar: 'Hangar', tabSettings: 'Paramètres',
       loading: 'Chargement', refueling: 'Ravitaillement',
       tips: ['Visez près d’un ennemi, la tourelle se verrouille.', 'Peu de bots actifs, 15 types d’ennemis.', 'Les buissons vous cachent jusqu’au tir.', '8 chars et 12 camouflages à débloquer.'],
       modes: {
@@ -1933,10 +1936,10 @@ async function api(path, method = 'GET', data, extra = {}) {
 const escHtml = s => String(s).replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
 const ONLINE_TXT = {
-  de: ['Alle gegen alle', 'Kämpfe live gegen andere', 'Rangliste', 'Punkte', 'Siege', 'Noch keine Einträge. Sei der Erste!', 'Rangliste nicht erreichbar.', 'Melde dich an, damit deine Abschüsse in die Rangliste kommen.', 'Verbinde … (bis zu 1 Minute)', 'Server voll', 'Verbindung verloren', 'gewinnt!', 'Neustart in', 'Dieses Konto spielt schon.'],
-  en: ['Free for all', 'Fight others live', 'Leaderboard', 'Points', 'Wins', 'No entries yet. Be the first!', 'Leaderboard unavailable.', 'Log in so your kills count for the leaderboard.', 'Connecting… (up to 1 minute)', 'Server full', 'Connection lost', 'wins!', 'Respawn in', 'This account is already playing.'],
-  es: ['Todos contra todos', 'Lucha en vivo', 'Clasificación', 'Puntos', 'Victorias', 'Aún no hay entradas. ¡Sé el primero!', 'Clasificación no disponible.', 'Inicia sesión para aparecer en la clasificación.', 'Conectando… (hasta 1 minuto)', 'Servidor lleno', 'Conexión perdida', '¡gana!', 'Reaparece en', 'Esta cuenta ya está jugando.'],
-  fr: ['Chacun pour soi', 'Combattez en direct', 'Classement', 'Points', 'Victoires', 'Aucune entrée. Soyez le premier !', 'Classement indisponible.', 'Connectez-vous pour figurer au classement.', 'Connexion… (jusqu’à 1 minute)', 'Serveur plein', 'Connexion perdue', 'gagne !', 'Retour dans', 'Ce compte joue déjà.']
+  de: ['Alle gegen alle', 'Kämpfe live gegen andere', 'Rangliste', 'Punkte', 'Siege', 'Noch keine Einträge. Sei der Erste!', 'Rangliste nicht erreichbar.', 'Melde dich an, damit deine Abschüsse in die Rangliste kommen.', 'Verbinde … (bis zu 1 Minute)', 'Server voll', 'Verbindung verloren', 'gewinnt!', 'Neustart in', 'Dieses Konto spielt schon.', 'Panzer gesperrt. Online brauchst du ein Konto, das ihn freigeschaltet hat.'],
+  en: ['Free for all', 'Fight others live', 'Leaderboard', 'Points', 'Wins', 'No entries yet. Be the first!', 'Leaderboard unavailable.', 'Log in so your kills count for the leaderboard.', 'Connecting… (up to 1 minute)', 'Server full', 'Connection lost', 'wins!', 'Respawn in', 'This account is already playing.', 'Tank locked. Log in with an account that has unlocked it.'],
+  es: ['Todos contra todos', 'Lucha en vivo', 'Clasificación', 'Puntos', 'Victorias', 'Aún no hay entradas. ¡Sé el primero!', 'Clasificación no disponible.', 'Inicia sesión para aparecer en la clasificación.', 'Conectando… (hasta 1 minuto)', 'Servidor lleno', 'Conexión perdida', '¡gana!', 'Reaparece en', 'Esta cuenta ya está jugando.', 'Tanque bloqueado. Usa una cuenta que lo haya desbloqueado.'],
+  fr: ['Chacun pour soi', 'Combattez en direct', 'Classement', 'Points', 'Victoires', 'Aucune entrée. Soyez le premier !', 'Classement indisponible.', 'Connectez-vous pour figurer au classement.', 'Connexion… (jusqu’à 1 minute)', 'Serveur plein', 'Connexion perdue', 'gagne !', 'Retour dans', 'Ce compte joue déjà.', 'Char verrouillé. Utilisez un compte qui l’a débloqué.']
 };
 const ot = () => ONLINE_TXT[save.lang] || ONLINE_TXT.de;
 for (const [l, x] of Object.entries(ONLINE_TXT)) I18N[l].modes.online = [x[0], x[1]];
@@ -1977,11 +1980,11 @@ function onlineStart() {
   load = LT; hideMenu(); topbar.style.display = 'none'; hudBtns.style.display = 'flex';
   const ws = new WebSocket(SERVER.replace(/^http/, 'ws'));
   const n = net = { ws, note: ot()[8], score: [], sent: 0 };
-  ws.onopen = () => { let token; try { token = localStorage.getItem('pp_token'); } catch (_) {} ws.send(JSON.stringify({ t: 'join', tank: save.tank, camo: camoOf(save.tank), token })); };
+  ws.onopen = async () => { await window.ppSync?.(); if (net !== n) return; let token; try { token = localStorage.getItem('pp_token'); } catch (_) {} ws.send(JSON.stringify({ t: 'join', tank: save.tank, camo: camoOf(save.tank), token })); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 'welcome') { n.id = m.id; n.goal = m.goal; n.note = ''; G.walls = m.walls; G.bushes = m.bushes; }
-    else if (m.t === 'full' || m.t === 'twice') n.note = ot()[m.t === 'full' ? 9 : 13];
+    else if (['full', 'twice', 'locked'].includes(m.t)) n.note = ot()[{ full: 9, twice: 13, locked: 14 }[m.t]];
     else if (m.t === 's' && G?.mode === 'online') onlineState(m);
   };
   ws.onclose = () => { if (!n.note || n.note === ot()[8]) n.note = ot()[10]; G.enemies = []; G.bullets = []; };
@@ -3033,6 +3036,10 @@ function modeCard(m, tr) {
     if (!now || now === sent) return;
     try { const r = await api('/api/save', 'PUT', { save: now }, extra); sent = now; put(REV, r.rev); } catch (_) {}
   }
+  window.ppSync = async () => { // vor einem Online-Match: neu freigeschaltete Panzer hochladen
+    if (user && !checked) { try { await api('/api/me'); checked = true; } catch (_) {} }
+    await sync();
+  };
   async function logout() {
     await sync();
     try { await api('/api/logout', 'POST'); } catch (_) {}

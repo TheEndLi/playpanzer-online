@@ -12,7 +12,7 @@
     de: {
       title: 'Playpanzer',
       subtitle: 'Top-Down Panzer-Arcade',
-      tabPlay: 'Spielen',
+      tabPlay: 'Einsatz',
       tabHangar: 'Hangar',
       tabSettings: 'Einstellungen',
       loading: 'Lädt',
@@ -79,7 +79,7 @@
     en: {
       title: 'Playpanzer',
       subtitle: 'Top-Down Tank Arcade',
-      tabPlay: 'Play', tabHangar: 'Hangar', tabSettings: 'Settings',
+      tabPlay: 'Battle', tabHangar: 'Hangar', tabSettings: 'Settings',
       loading: 'Loading', refueling: 'Refueling tanks',
       tips: [
         'Aim near an enemy and the turret locks on.',
@@ -116,7 +116,7 @@
     },
     es: {
       title: 'Playpanzer', subtitle: 'Arcade de Tanques Top-Down',
-      tabPlay: 'Jugar', tabHangar: 'Hangar', tabSettings: 'Ajustes',
+      tabPlay: 'Combate', tabHangar: 'Hangar', tabSettings: 'Ajustes',
       loading: 'Cargando', refueling: 'Repostando tanques',
       tips: ['Apunta cerca de un enemigo y la torreta lo fija.', 'Pocos bots activos, 15 tipos de enemigos.', 'Los arbustos te ocultan hasta que disparas.', 'Desbloquea 8 tanques y 12 camuflajes.'],
       modes: {
@@ -145,7 +145,7 @@
     },
     fr: {
       title: 'Playpanzer', subtitle: 'Arcade de Chars Top-Down',
-      tabPlay: 'Jouer', tabHangar: 'Hangar', tabSettings: 'Paramètres',
+      tabPlay: 'Combat', tabHangar: 'Hangar', tabSettings: 'Paramètres',
       loading: 'Chargement', refueling: 'Ravitaillement',
       tips: ['Visez près d’un ennemi, la tourelle se verrouille.', 'Peu de bots actifs, 15 types d’ennemis.', 'Les buissons vous cachent jusqu’au tir.', '8 chars et 12 camouflages à débloquer.'],
       modes: {

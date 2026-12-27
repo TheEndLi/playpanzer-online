@@ -48,6 +48,8 @@ Als Gast spielen|Play as guest|Jugar como invitado|Jouer en invité
 Konto|Account|Cuenta|Compte
 Nicht angemeldet|Not logged in|Sin sesión|Non connecté
 Online-Punkte|Online points|Puntos online|Points en ligne
+Gefecht starten|Start battle|Iniciar combate|Lancer le combat
+Panzer, Schwierigkeit und Modus wählen|Choose tank, difficulty and mode|Elige tanque, dificultad y modo|Choisissez char, difficulté et mode
 Gegner suchen|Find opponent|Buscar rival|Chercher un adversaire
 Ja|Yes|Sí|Oui
 Abbrechen|Cancel|Cancelar|Annuler

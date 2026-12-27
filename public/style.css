@@ -467,3 +467,30 @@
   #menu .wallet { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 8px); right: calc(env(safe-area-inset-right, 0px) + 8px); z-index: 25; }
   #menu { padding-top: calc(env(safe-area-inset-top, 0px) + 68px) !important; }
   @media (max-width: 420px) { .wallet > div { min-width: 0; padding: 5px 8px; gap: 5px; } .wallet svg { width: 20px; height: 20px; } .wallet b { font-size: 16px; } }
+
+/* Animierte Moduswahl */
+.mode-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin:10px 0}
+.mode-card{display:flex;flex-direction:column;padding:0;overflow:hidden;border:2px solid var(--c);border-radius:14px;background:#12160f;color:#e4e6d6;cursor:pointer;text-align:left;animation:rise .45s both;transition:transform .2s,box-shadow .2s}
+.mode-card:nth-child(2){animation-delay:.1s}.mode-card:nth-child(3){animation-delay:.2s}
+.mode-card:hover,.mode-card:focus-visible{transform:translateY(-5px) scale(1.02);box-shadow:0 8px 28px var(--c)}
+.mode-card:active{transform:scale(.97)}.mode-card:disabled{filter:grayscale(.8);opacity:.6;cursor:default}
+.mode-card .scene{position:relative;display:block;height:96px;overflow:hidden;background:radial-gradient(circle at 75% 20%,var(--c),#0b0d0a 75%)}
+.mode-card .ground{position:absolute;left:0;right:-40px;bottom:0;height:18px;background:repeating-linear-gradient(110deg,#2b3022 0 20px,#1c2016 20px 40px);animation:roll .7s linear infinite}
+.mode-card .mine,.mode-card .foe{position:absolute;bottom:8px;left:12px;animation:bob .35s ease-in-out infinite alternate}
+.mode-card .foe{left:auto;right:10px}.mode-card .foe svg{transform:scaleX(-1)}
+.mode-card .shell{position:absolute;left:100px;bottom:36px;width:14px;height:5px;border-radius:3px;background:#ffd23f;box-shadow:-8px 0 8px #ff7b1a;animation:fly 1.6s linear infinite}
+.mode-card .boom{position:absolute;right:42px;bottom:24px;width:28px;height:28px;border-radius:50%;background:radial-gradient(#fff,#ffb020 45%,transparent 70%);animation:boom 1.6s linear infinite}
+.mode-card .info{display:block;padding:10px 12px}.mode-card b{display:block;font-size:22px;text-transform:uppercase}.mode-card small{opacity:.75}
+.fight-btn{position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;width:100%;min-height:160px;margin:10px 0 20px;padding:22px 16px;border:4px solid #ffe27a;border-radius:18px;cursor:pointer;color:#1a1206;background:linear-gradient(#ffd54a,#ff9d00 60%,#f06a00);box-shadow:0 8px 0 #8a3f00,0 0 22px #ffae1a88;font-family:'Black Ops One',Impact,sans-serif;text-transform:uppercase;animation:charge 1.6s ease-in-out infinite}
+.fight-btn::after{content:'';position:absolute;top:0;bottom:0;left:0;width:35%;background:linear-gradient(100deg,transparent,#fff9,transparent);transform:translateX(-120%) skewX(-20deg);animation:shine 2.4s ease-in infinite;pointer-events:none}
+.fight-btn span{font-size:clamp(34px,9vw,60px);line-height:1.05}.fight-btn small{font:700 18px 'Barlow Condensed',system-ui,sans-serif;text-transform:none}
+.fight-btn:hover,.fight-btn:focus-visible{filter:brightness(1.12);outline:3px solid #fff;outline-offset:3px}.fight-btn:active{animation:none;transform:translateY(6px);box-shadow:0 2px 0 #8a3f00}
+@keyframes charge{50%{box-shadow:0 8px 0 #8a3f00,0 0 44px 10px #ffb720cc;transform:scale(1.015)}}
+@keyframes shine{55%,100%{transform:translateX(400%) skewX(-20deg)}}
+@keyframes rise{from{opacity:0;translate:0 18px}}
+@keyframes roll{to{translate:-42px 0}}
+@keyframes bob{to{translate:0 -2px}}
+@keyframes fly{0%{translate:0;opacity:1}55%{opacity:1}65%,100%{translate:110px 0;opacity:0}}
+@keyframes boom{0%,55%{scale:0;opacity:0}68%{scale:1.3;opacity:1}90%,100%{scale:1.8;opacity:0}}
+@keyframes pulse{50%{box-shadow:0 0 22px 4px #ffae1a;scale:1.02}}
+@media (prefers-reduced-motion:reduce){.mode-card,.mode-card *,.fight-btn,.fight-btn::after{animation:none!important;transition:none}.mode-card .shell,.mode-card .boom{display:none}}
