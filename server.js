@@ -21,9 +21,14 @@ const server = http.createServer((req, res) => {
   if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('404'); }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
-    // Komprimiert senden spart Render-Datenvolumen
-    if (/\.(js|css|html|json)$/.test(file) && /gzip/.test(req.headers['accept-encoding'] || '')) { res.setHeader('Content-Encoding', 'gzip'); data = zipped.get(data.toString('base64', 0, 64) + data.length + file) || zipped.set(data.toString('base64', 0, 64) + data.length + file, zlib.gzipSync(data)).get(data.toString('base64', 0, 64) + data.length + file); }
+    const head = { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' };
+    // Komprimiert senden spart Render-Datenvolumen; alle Header vor writeHead sammeln
+    if (/\.(js|css|html|json)$/.test(file) && /gzip/.test(req.headers['accept-encoding'] || '')) {
+      let z = zipped.get(file);
+      if (!z || !z.raw.equals(data)) zipped.set(file, z = { raw: data, gz: zlib.gzipSync(data) });
+      data = z.gz; head['Content-Encoding'] = 'gzip';
+    }
+    res.writeHead(200, head);
     res.end(data);
   });
 });
