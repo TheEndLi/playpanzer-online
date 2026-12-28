@@ -39,7 +39,7 @@ function startMission(i, swamp = 0) {
   beforeStory('survival');
   WORLD_W = i === 2 ? 2800 : 3600; WORLD_H = i === 2 ? 2000 : 1300;
   const map = MISSIONS[i][2], H = WORLD_H, o = op(), p = G.player;
-  Object.assign(G, { mode: 'story', story: i, map, ground: buildGround(MAPS[map]), walls: mapWalls(MAPS[map]), enemies: [], toSpawn: 0, toDrone: 0, wave: 2 + i, clock: 0, flags: [], spots: [], trucks: [], lost: 0, late: false, swamp });
+  Object.assign(G, { mode: 'story', story: i, map, ground: buildGround(MAPS[map]), walls: mapWalls(MAPS[map]), enemies: [], toSpawn: 0, toDrone: 0, wave: 2 + i, clock: 0, cp: null, flags: [], spots: [], trucks: [], lost: 0, late: false, swamp });
   p.x = 150; p.y = H / 2; G.camX = p.x; G.camY = p.y;
   const hp = p.maxHp;
   G.allies = o.allies.map((r, n) => ({ n, x: 60 + n % 2 * 80, y: H / 2 + (n - 2) * 75, hp: hp * r, max: hp, cd: n * .3, r: 20, ang: 0, repair: n === 4 }));
@@ -70,6 +70,11 @@ function finish(title, text, won = true) {
   persist();
   const d = overlay(`<h2>${title}</h2><p>${text}</p><p>${alive()} von 6 Panzern überlebt.</p>`);
   d.querySelector('[data-x]').onclick = () => { d.remove(); menu(); campaign(); };
+  if (won && i < 2) {
+    const b = document.createElement('button'); b.className = 'btn primary'; b.textContent = 'Weiter zur nächsten Mission';
+    b.onclick = () => { d.remove(); startMission(i + 1); cut(SCENES.pre[i + 1]); };
+    d.querySelector('[data-x]').before(b);
+  }
   cut(won ? SCENES.end[title] || SCENES.post[i] : SCENES.lost);
 }
 function ending(dead) {
@@ -85,8 +90,23 @@ function artillery() {
   for (const e of G.enemies) if (!e.truck && Math.hypot(e.x - t.x, e.y - t.y) < 260) e.hp -= 300;
   G.rings.push({ x: t.x, y: t.y, r: 10, maxR: 260, life: .5, maxLife: .5, col: '#ffae1a' });
 }
+function checkpointStory() {
+  const p = G.player, n = G.spots.filter(s => s.t >= s.need).length + G.trucks.filter(t => t.done).length + Math.floor((G.kills || 0) / 6);
+  if (!G.cp) { G.cp = { x: p.x, y: p.y }; G.prog = 0; }
+  if (n <= G.prog) return;
+  G.prog = n; G.cp = { x: p.x, y: p.y };
+  G.perkChoices = [...PERK_LIST].sort(() => Math.random() - .5).slice(0, 3); showPerkMenu();
+}
+const baseOver = showGameOverMenu, baseWave = spawnWave;
+spawnWave = () => { if (G.mode !== 'story') baseWave(); };
+showGameOverMenu = () => {
+  if (G.mode !== 'story' || !G.cp) return baseOver();
+  G.over = false; Object.assign(G.player, { hp: G.player.maxHp, x: G.cp.x, y: G.cp.y });
+  G.bullets = []; G.shield = 3; banner('Letzter Kontrollpunkt');
+};
 function storyStep(dt) {
   const p = G.player, i = G.story, o = op(); G.clock += dt;
+  checkpointStory(); if (G.perkChoices) return;
   for (const a of G.allies) {
     if (a.hp <= 0) continue;
     const gx = p.x - 90 - (a.n % 2) * 80, gy = p.y + (a.n - 2) * 70, d = Math.hypot(gx - a.x, gy - a.y);
@@ -137,7 +157,11 @@ drawFlags = () => {
   if (G.mode !== 'story') return flagsDraw();
   X.save(); X.textAlign = 'center'; X.font = "700 24px 'Barlow Condensed', system-ui"; X.lineWidth = 4;
   for (const s of G.spots) { X.strokeStyle = X.fillStyle = s.t >= s.need ? '#5cd65c' : '#ffae1a'; X.beginPath(); X.arc(s.x, s.y, 130, 0, TAU); X.stroke(); X.fillText(s.label, s.x, s.y - 140); }
-  for (const a of G.allies) if (a.hp > 0) { box(a.x - 22, a.y - 16, 44, 32, a.repair ? '#d9a12b' : '#3a7fb8'); box(a.x, a.y - 3, 34, 6, '#1b1d18'); box(a.x - 22, a.y - 28, 44 * a.hp / a.max, 5, '#5cd65c'); }
+  for (const a of G.allies) if (a.hp > 0) {
+    const id = a.repair ? 'med_3' : a.n ? 'med_1' : 'hvy_3';
+    X.save(); X.translate(a.x, a.y); art(X, a.r, CAMOS.nato.col, id, a.ang, a.ang, 'nato'); X.restore();
+    box(a.x - 22, a.y - 34, 44 * a.hp / a.max, 5, '#5cd65c');
+  }
   X.restore();
 };
 drawHUD = () => {
@@ -188,22 +212,7 @@ function cut(scenes) {
   const SOUND = { map: 'TAP TAP!', tanks: 'BRUMMM!', convoy: 'RATTER!', city: 'WUMMM!', fire: 'KRAWUMM!', radio: 'KRRZZT!' };
   // Einzelne Funksprüche bekommen davor ein Action-Panel
   const list = scenes.length === 1 ? [[scenes[0][0], '', ''], scenes[0]] : scenes;
-  const tank = (x, y, c, k = 1) => `<g transform="translate(${x} ${y}) scale(${k})" stroke="#111" stroke-width="3" stroke-linejoin="round"><rect x="0" y="22" width="96" height="20" rx="10" fill="#333"/><path d="M6 24l12-16h60l14 16z" fill="${c}"/><rect x="26" y="-8" width="38" height="17" rx="6" fill="${c}"/><rect x="62" y="-4" width="54" height="8" fill="${c}"/></g>`;
-  // Brustbild der sprechenden Figur
-  const face = who => { if (!who) return ''; const foe = who.startsWith('Gegner'), col = foe ? '#8d3027' : who.startsWith('Oberst') ? '#4a5d3e' : '#3a6f9c';
-    return `<g stroke="#111" stroke-width="4" stroke-linejoin="round"><path d="M8 204q4-52 50-52t52 52z" fill="${col}"/><circle cx="58" cy="124" r="32" fill="#e8b48a"/><path d="M22 118q2-42 36-42t38 42z" fill="${col}"/><path d="M42 ${foe ? 116 : 122}l12 ${foe ? 6 : 0}M76 ${foe ? 116 : 122}l-12 ${foe ? 6 : 0}" fill="none"/><circle cx="48" cy="130" r="3"/><circle cx="70" cy="130" r="3"/><path d="M48 ${foe ? 148 : 144}q11 ${foe ? -5 : 5} 22 0" fill="none"/></g>`; };
-  const art = (a, who) => {
-    const sky = { map: '#e9dcae', tanks: '#8fc3d9', convoy: '#f2c14e', city: '#b98bb5', fire: '#f26b3a', radio: '#7fb8a4' }[a];
-    let s = `<rect width="320" height="200" fill="${sky}"/><rect width="320" height="200" fill="url(#dots)"/>`;
-    for (let i = 0; i < 16; i++) s += `<path d="M160 100L${160 + Math.cos(i * .393) * 300} ${100 + Math.sin(i * .393) * 300}l14 14z" fill="#fff5"/>`;
-    s += '<rect y="162" width="320" height="38" fill="#5b6b3a" stroke="#111" stroke-width="3"/>';
-    if (a === 'city' || a === 'fire') for (let i = 0; i < 6; i++) { const h = 40 + i * 41 % 70; s += `<rect x="${i * 56}" y="${162 - h}" width="44" height="${h}" fill="#3b3346" stroke="#111" stroke-width="3"/>` + (i % 2 && a === 'fire' ? `<path d="M${i * 56} ${162 - h}l10-30 10 18 12-34 12 46z" fill="#ffd23f" stroke="#111" stroke-width="3"/>` : ''); }
-    if (a === 'map') s += '<path d="M40 150Q110 60 180 110T280 50" fill="none" stroke="#c0271d" stroke-width="7" stroke-dasharray="14 8"/><path d="M265 35l30 30m0-30l-30 30" stroke="#111" stroke-width="9"/>';
-    if (a === 'radio') s += '<path d="M230 162V60" stroke="#111" stroke-width="8"/>' + [18, 34, 50].map(r => `<circle cx="230" cy="60" r="${r}" fill="none" stroke="#111" stroke-width="3" stroke-dasharray="${r} ${r}"/>`).join('');
-    if (a === 'tanks') s += tank(175, 118, '#3a7fb8', .9) + tank(100, 145, '#3a7fb8', 1.1);
-    if (a === 'convoy') s += tank(210, 130, '#b83a2e', .8) + tank(115, 135, '#4aa8ff', .85);
-    return s + face(who);
-  };
+  const scene = (a, who) => `<image href="${comicImage(a, who)}" width="320" height="200"/><rect width="320" height="200" fill="url(#dots)"/>`;
   const d = document.createElement('div'); d.id = 'cut';
   d.style.cssText = 'position:fixed;inset:0;z-index:500;background:#1a1712;overflow:auto;padding:10px;display:flex;flex-direction:column;gap:10px';
   d.innerHTML = '<style>#cut .page{margin:auto;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;background:#fdf6e3;padding:10px;max-width:900px}#cut .pn{position:relative;width:min(420px,100%,75vh);border:4px solid #111;color:#111;font:700 16px "Comic Sans MS","Comic Neue","Chalkboard SE",cursive;animation:pop .25s}#cut svg{display:block;width:100%}#cut .bub{position:relative;margin:6px;padding:8px 12px;background:#fff;border:3px solid #111;border-radius:18px}#cut .bub:before{content:"";position:absolute;left:44px;top:-13px;border:6px solid transparent;border-bottom-color:#111}#cut .snd{position:absolute;right:8px;top:8px;transform:rotate(-8deg);font:900 30px Impact,sans-serif;color:#ffd23f;-webkit-text-stroke:2px #111}@keyframes pop{from{transform:scale(.6);opacity:0}}</style><div class="page"><svg width="0" height="0" style="position:absolute"><defs><pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.8" fill="#0003"/></pattern></defs></svg></div><div style="display:flex;gap:8px;justify-content:center;position:sticky;bottom:0"><button class="btn primary">Weiter</button><button class="btn">Überspringen</button></div>';
@@ -212,7 +221,7 @@ function cut(scenes) {
   let n = 0;
   const add = () => {
     const [a, who, text] = list[n++], p = document.createElement('div'); p.className = 'pn';
-    p.innerHTML = `<svg viewBox="0 0 320 200">${art(a, who)}</svg>${!who || n === 1 ? `<span class="snd">${SOUND[a]}</span>` : ''}${who ? `<div class="bub"><small>${who}:</small><br>${text}</div>` : ''}`;
+    p.innerHTML = `<svg viewBox="0 0 320 200">${scene(a, who)}</svg>${!who || n === 1 ? `<span class="snd">${SOUND[a]}</span>` : ''}${who ? `<div class="bub"><small>${who}:</small><br>${text}</div>` : ''}`;
     page.appendChild(p); p.scrollIntoView({ block: 'nearest' });
   };
   const close = () => { d.remove(); if (run) run.paused = false; };
@@ -252,3 +261,43 @@ function workshop() {
     + Object.keys(NEED).map(id => `<button class="btn ${id === cur ? 'primary' : ''}" data-t="${id}" ${xp < NEED[id] ? 'disabled style="opacity:.4"' : ''}>${tankName(id)} · Level ${save.onlineLv?.[id] || 1}${xp < NEED[id] ? ` (ab ${NEED[id]} EP)` : ''}</button>`).join(''));
   d.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { d.remove(); enterOnline(); save.tank = b.dataset.t; persist(); openGarage(); });
 }
+
+// Comicbild: Karte, Panzer und Fahrer so wie im Gefecht
+const grounds = {};
+function comicImage(a, who) {
+  const c = document.createElement('canvas'); c.width = 640; c.height = 400;
+  const g = c.getContext('2d'), map = { map: 0, tanks: 0, convoy: 1, city: 3, fire: 4, radio: 2 }[a];
+  g.drawImage(grounds[map] ||= buildGround(MAPS[map]), 300, 300, 640, 400, 0, 0, 640, 400);
+  const tank = (x, y, id, camo, ang, r = 42) => { g.save(); g.translate(x, y); art(g, r, CAMOS[camo].col, id, ang, ang, camo, id === save.tank ? tuneOf(id) : {}); g.restore(); };
+  const boom = (x, y, r) => [['#d63a30', 1], ['#ffae1a', .65], ['#fff3b0', .3]].forEach(([col, k]) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i < 18; i++) { const q = i * .349, d = r * k * (i % 2 ? .6 : 1.2); g.lineTo(x + Math.cos(q) * d, y + Math.sin(q) * d); } g.fill(); });
+  const own = camoOf(save.tank);
+  if (a === 'tanks') { tank(250, 110, 'med_1', 'nato', 0); tank(420, 210, save.tank, own, 0, 58); tank(250, 310, 'med_3', 'nato', 0); }
+  if (a === 'convoy') for (let i = 0; i < 3; i++) tank(150 + i * 180, 200, i === 2 ? 'spc_3' : 'med_3', i === 2 ? 'arctic' : 'desert', 0);
+  if (a === 'city') { g.fillStyle = '#4a4650'; for (const [x, y] of [[40, 40], [230, 30], [480, 50], [520, 280]]) g.fillRect(x, y, 100, 90); tank(380, 210, 'hvy_5', 'carbon', 3.1, 64); tank(150, 310, save.tank, own, -.5); }
+  if (a === 'fire') { boom(430, 150, 90); tank(220, 260, save.tank, own, -.55, 58); boom(130, 90, 45); }
+  if (a === 'radio') { tank(400, 220, 'spc_3', 'arctic', 3.14, 58); g.strokeStyle = '#4aa8ff'; g.lineWidth = 6; for (const r of [60, 100, 140]) { g.beginPath(); g.arc(400, 220, r, 0, TAU); g.stroke(); } }
+  if (a === 'map') { g.setLineDash([22, 14]); g.strokeStyle = '#c0271d'; g.lineWidth = 12; g.beginPath(); g.moveTo(90, 320); g.quadraticCurveTo(260, 60, 520, 120); g.stroke(); tank(90, 320, save.tank, own, -.8); tank(530, 120, 'hvy_5', 'carbon', 2.5); }
+  if (who) {
+    const foe = who.startsWith('Gegner'), mine = save.driver;
+    save.driver = { hat: who.startsWith('Oberst') ? 'Kappe' : who.includes('Funker') ? 'Kopfhörer' : 'Helm', hatColor: foe ? '#8d3027' : '#4f6b34', skin: '#e0ac7e', shirt: foe ? '#5a1f1a' : '#5c6b3a', extra: foe ? 'Bart' : 'Brille' };
+    g.fillStyle = '#fdf6e3'; g.strokeStyle = '#111'; g.lineWidth = 8; g.beginPath(); g.arc(90, 300, 82, 0, TAU); g.fill(); g.stroke();
+    g.save(); g.translate(90, 300); g.rotate(Math.PI / 2); driver(g, 150, 0); g.restore();
+    save.driver = mine;
+  }
+  return c.toDataURL();
+}
+// Lobby: der gewählte Panzer dreht sich auf einem Podest
+let lobbyAng = 0;
+function lobbyLoop() {
+  const c = document.getElementById('lobbyTank');
+  if (c && !G) {
+    const g = c.getContext('2d'), id = save.tank, camo = camoOf(id);
+    lobbyAng += .008; g.clearRect(0, 0, 320, 300);
+    g.fillStyle = '#0008'; g.beginPath(); g.ellipse(160, 180, 150, 80, 0, 0, TAU); g.fill();
+    g.strokeStyle = '#ffae1a'; g.lineWidth = 4; g.stroke();
+    g.save(); g.translate(160, 160); g.scale(1, .65); art(g, 62, CAMOS[camo].col, id, lobbyAng, lobbyAng, camo, tuneOf(id)); g.restore();
+    g.fillStyle = '#fff'; g.textAlign = 'center'; g.font = "700 24px 'Barlow Condensed', system-ui"; g.fillText(tankName(id), 160, 290);
+  }
+  requestAnimationFrame(lobbyLoop);
+}
+lobbyLoop();

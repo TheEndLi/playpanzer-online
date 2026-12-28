@@ -21,6 +21,7 @@
     if (currentTab === 'play') {
       const modeBtns = ['survival', 'bossrush', 'online'].map(m => modeCard(m, tr)).join('');
       body = playHtml(tr, modeBtns);
+      if (!step) body = `<div class="lobby"><canvas id="lobbyTank" width="320" height="300"></canvas><div>${body}</div></div>`;
     } else if (currentTab === 'hangar') {
       const catHtml = Object.keys(tr.categories).map(c => `<button class="cat-btn ${currentCat === c ? 'active' : ''}" data-cat="${c}">${tr.categories[c]}</button>`).join('');
       const list = TANK_DEFS.filter(d => d.cat === currentCat && PAINT[d.id]);

@@ -506,3 +506,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .fight-btn { border: 3px solid #111 !important; border-radius: 6px !important; background: linear-gradient(#c8862a, #8f4f12) !important; color: #fff !important; box-shadow: 0 6px 0 #3a2008 !important; border-bottom: 10px solid transparent !important; border-image: repeating-linear-gradient(45deg, #111 0 10px, #ffc21a 10px 20px) 10 !important; text-shadow: 0 2px 0 #000; }
 .fight-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 #3a2008 !important; }
 .fight-btn.campaign { background: linear-gradient(#56713f, #28381d) !important; width: 100%; min-height: 130px; }
+.lobby { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; }
+.lobby > canvas { flex: 0 1 300px; max-width: 100%; height: auto; }
+.lobby > div { flex: 1 1 260px; min-width: 0; }
+@media (max-height: 520px) { .lobby > canvas { flex-basis: 220px; } }
