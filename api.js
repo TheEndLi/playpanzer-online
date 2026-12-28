@@ -5,6 +5,7 @@ const scrypt = promisify(crypto.scrypt);
 const sha = t => crypto.createHash('sha256').update(t).digest('hex');
 const POINTS = 'kills * 10 + wins * 100';
 const tries = new Map();
+let ranks = {};
 setInterval(() => tries.clear(), 10 * 60 * 1000).unref();
 
 module.exports = db => {
@@ -31,8 +32,9 @@ module.exports = db => {
   async function route(req, url) {
     const token = (req.headers.authorization || '').replace('Bearer ', '');
     if (url === '/api/ranking' && req.method === 'GET') {
-      return [200, await db(`SELECT shown AS name, kills, deaths, wins, ${POINTS} AS points FROM accounts
-        WHERE kills + wins > 0 ORDER BY points DESC, deaths ASC LIMIT 20`)];
+      if (Date.now() - (ranks.t || 0) > 300000) ranks = { t: Date.now(), rows: await db(`SELECT shown AS name, kills, deaths, wins, ${POINTS} AS points FROM accounts
+        WHERE kills + wins > 0 ORDER BY points DESC, deaths ASC LIMIT 20`) };
+      return [200, ranks.rows];
     }
     if ((url === '/api/register' || url === '/api/login') && req.method === 'POST') {
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress).split(',').pop().trim();
@@ -82,8 +84,19 @@ module.exports = db => {
     res.end(JSON.stringify(data));
   }
   // Online-EP je Panzer, nur der Server schreibt sie
-  const getXp = async (name, tank) => (await db('SELECT xp FROM online_tanks WHERE name = ? AND tank = ?', [name, tank]))[0]?.xp || 0;
-  const addXp = (name, tank, xp) => db('INSERT INTO online_tanks (name, tank, xp) VALUES (?, ?, ?) ON CONFLICT (name, tank) DO UPDATE SET xp = online_tanks.xp + excluded.xp', [name, tank, xp]).catch(e => console.error('EP:', e.message));
-  const total = async name => Number((await db('SELECT SUM(xp) AS s FROM online_tanks WHERE name = ?', [name]))[0]?.s || 0);
-  return { handle, bySession, count, getXp, addXp, total };
+  // EP werden gesammelt und selten geschrieben, damit die Gratis-Datenbank schlafen kann
+  const pending = new Map();
+  const waiting = (name, tank) => [...pending.values()].filter(p => p.name === name && (!tank || p.tank === tank)).reduce((a, p) => a + p.xp, 0);
+  const getXp = async (name, tank) => ((await db('SELECT xp FROM online_tanks WHERE name = ? AND tank = ?', [name, tank]))[0]?.xp || 0) + waiting(name, tank);
+  const total = async name => Number((await db('SELECT SUM(xp) AS s FROM online_tanks WHERE name = ?', [name]))[0]?.s || 0) + waiting(name);
+  const addXp = (name, tank, xp) => { const k = name + '|' + tank, p = pending.get(k) || { name, tank, xp: 0 }; p.xp += xp; pending.set(k, p); };
+  const flush = async () => {
+    for (const [k, p] of [...pending]) {
+      pending.delete(k);
+      await db('INSERT INTO online_tanks (name, tank, xp) VALUES (?, ?, ?) ON CONFLICT (name, tank) DO UPDATE SET xp = online_tanks.xp + excluded.xp', [p.name, p.tank, p.xp])
+        .catch(e => { console.error('EP:', e.message); addXp(p.name, p.tank, p.xp); });
+    }
+  };
+  setInterval(flush, 3 * 60 * 1000).unref();
+  return { handle, bySession, count, getXp, addXp, total, flush };
 };

@@ -2,18 +2,28 @@
 // Playpanzer Online: Alle gegen alle. Der Server berechnet Bewegung, Treffer und Punkte.
 const http = require('http'), fs = require('fs'), path = require('path');
 const { WebSocketServer } = require('ws');
+const zlib = require('zlib'), zipped = new Map(), ips = new Map();
 const database = require('./db'), makeApi = require('./api');
 let api;
 const ROOT = path.join(__dirname, 'public');
 const TYPES = { '.html':'text/html; charset=utf-8', '.js':'text/javascript; charset=utf-8', '.css':'text/css', '.png':'image/png', '.json':'application/json' };
 const server = http.createServer((req, res) => {
   let p; try { p = decodeURIComponent(req.url.split('?')[0]); } catch { p = '/'; }
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'same-origin');
+  if (p === '/healthz') return res.end('ok'); // ohne Datenbankzugriff
+  if (p === '/api/lobbies') {
+    res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' });
+    return res.end(JSON.stringify(Object.fromEntries([...rooms].map(([k, r]) => [k, [...r.players.values()].filter(x => !x.bot).length]))));
+  }
   if (p.startsWith('/api/')) return api.handle(req, res, p);
   const file = path.join(ROOT, path.normalize(p === '/' ? 'index.html' : p));
   if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('404'); }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    // Komprimiert senden spart Render-Datenvolumen
+    if (/\.(js|css|html|json)$/.test(file) && /gzip/.test(req.headers['accept-encoding'] || '')) { res.setHeader('Content-Encoding', 'gzip'); data = zipped.get(data.toString('base64', 0, 64) + data.length + file) || zipped.set(data.toString('base64', 0, 64) + data.length + file, zlib.gzipSync(data)).get(data.toString('base64', 0, 64) + data.length + file); }
     res.end(data);
   });
 });
@@ -177,11 +187,20 @@ function unlockedTanks(account) {
 }
 
 function connect(wss) {
-  wss.on('connection', ws => {
+  wss.on('connection', (ws, req) => {
+    // Schutz für die kleine Gratis-Instanz: Verbindungen und Nachrichten begrenzen
+    const ip = String(req?.headers['x-forwarded-for'] || req?.socket.remoteAddress).split(',').pop().trim();
+    ips.set(ip, (ips.get(ip) || 0) + 1);
+    ws.on('close', () => ips.get(ip) > 1 ? ips.set(ip, ips.get(ip) - 1) : ips.delete(ip));
+    ws.on('error', () => {});
+    if (ips.get(ip) > 8 || wss.clients.size > 32) return ws.close(1013, 'voll');
+    let count = 0, since = Date.now();
     let me = null, joining = false; ws.alive = true;
     ws.on('pong', () => { ws.alive = true; });
     ws.on('error', () => {});
     ws.on('message', async raw => {
+      if (Date.now() - since > 1000) { since = Date.now(); count = 0; }
+      if (++count > 60) return;
       let m; try { m = JSON.parse(raw); } catch { return; }
       if (!m || typeof m !== 'object') return;
       if (m.t === 'join' && !me && !joining) {
@@ -202,7 +221,7 @@ function connect(wss) {
         load(getRoom(m.mode === 'team', short(m.code, /^[A-Z0-9]{3,8}$/, '')));
         const humans = t => [...players.values()].filter(p => !p.bot && p.team === t).length;
         me = makePlayer(tank, { ws, account: account?.name, name: account ? account.shown : 'Gast ' + (100 + Math.floor(Math.random() * 900)),
-          camo: short(m.camo, /^[a-z]{1,16}$/, 'standard'), room, team: room.team ? ((room.code ? humans(0) < 5 : humans(0) <= humans(1)) ? 0 : 1) : undefined });
+          camo: short(m.camo, /^[a-z]{1,16}$/, 'standard'), room, team: room.team ? ((room.code && !/^(ALPHA|BRAVO|CHARLIE)$/.test(room.code) ? humans(0) < 5 : humans(0) <= humans(1)) ? 0 : 1) : undefined });
         Object.assign(me, { xp, total, baseHp: me.maxHp, baseDmg: me.dmg }); equip(me, m.up, m.types); boost(me);
         players.set(me.id, me); spawn(me); if (room.team) fillBots();
         joining = false;
@@ -305,7 +324,7 @@ function send() {
       p: see.map(o => [o.id, Math.round(o.x), Math.round(o.y), +o.ang.toFixed(2), +o.tur.toFixed(2), Math.ceil(o.hp), o.maxHp, o.tank, o.camo, o.name, o.safe > 0 ? 1 : 0, o.team ?? -1]),
       k: room.feed || [], hit: me.hit ? 1 : 0, lv: [me.lvl, me.xp], tx: me.total, ...(winT > 0 && { end: all.map(p => [p.name, p.k, p.d, p.caps || 0, p.team ?? -1, p.id]).sort((a, b) => b[1] + b[3] - a[1] - a[3]) }),
       ...(room.team && { team: me.team, pts: room.pts.map(Math.floor), flags: room.flags.map(f => [f.x, f.y, f.owner, +f.v.toFixed(2)]) }),
-      b: bullets.map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.r, b.col, b.by]) }));
+      b: bullets.filter(b => Math.abs(b.x - me.x) < 1400 && Math.abs(b.y - me.y) < 1000).map(b => [Math.round(b.x), Math.round(b.y), Math.round(b.vx), Math.round(b.vy), b.r, b.col, b.by]) }));
     me.hit = false;
   }
   booms = []; room.feed = [];
@@ -321,3 +340,6 @@ async function main() {
   server.listen(port, '0.0.0.0', () => console.log('Playpanzer läuft auf http://localhost:' + port));
 }
 main().catch(e => { console.error('Start fehlgeschlagen:', e.message); process.exit(1); });
+
+// Vor dem Neustart durch Render noch offene EP sichern
+process.on?.('SIGTERM', async () => { await api?.flush?.(); process.exit(0); });

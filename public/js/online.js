@@ -26,6 +26,7 @@ function onlineHtml() {
   const x = ot();
   return `<div class="setting-row"><span>Konto</span><span>${u ? escHtml(u) : 'Nicht angemeldet'}</span></div>
     ${u ? '' : `<div class="controls-hint">${x[7]}</div>`}
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${['ALPHA', 'BRAVO', 'CHARLIE'].map(n => `<button class="btn" style="flex:1" data-lobby="${n}" onclick="pickLobby(this)">${n}<small></small></button>`).join('')}</div>
     <input id="roomCode" maxlength="8" placeholder="Raumcode für Freunde (3–8 Zeichen, optional)" onkeydown="event.stopPropagation()" style="width:100%;padding:12px;font-size:16px">
     ${onlineCard('online', x[0], 'Jeder für sich: Wer zuerst 15 Abschüsse hat, gewinnt.')}
     ${onlineCard('team', '5 vs 5', 'Erobert die Flaggen A, B und C. 300 Punkte gewinnen.')}
@@ -302,3 +303,17 @@ function onlineCard(mode, title, text) {
     : tank(55, 30, '#d9a12b') + tank(265, 30, '#b83a2e', -1) + tank(70, 75, '#7d9654') + tank(250, 75, '#3a7fb8', -1) + '<path d="M160 25l8 18 20-6-12 16 16 13-22 1-2 21-10-18-18 10 8-20-18-9 21-4z" fill="#ffae1a"/>';
   return `<button class="btn" data-mode="${mode}" style="width:100%;padding:0;overflow:hidden;text-align:left"><svg viewBox="0 0 320 100" width="100%" style="display:block;max-height:130px;background:#2b3322">${art}</svg><span style="display:block;padding:8px 12px"><b style="font-size:20px">${title}</b><br><small>${text}</small></span></button>`;
 }
+
+// Öffentliche Lobbys: Auswahl füllt den Raumcode, Zahl zeigt die Spieler
+function pickLobby(b) { document.getElementById('roomCode').value = b.dataset.lobby; document.querySelectorAll('[data-lobby]').forEach(x => x.classList.toggle('primary', x === b)); }
+setInterval(async () => {
+  const list = document.querySelectorAll('[data-lobby]');
+  if (!list.length || document.hidden) return;
+  try {
+    const n = await (await fetch(SERVER + '/api/lobbies')).json();
+    list.forEach(b => { b.querySelector('small').textContent = ` (${(n['t:' + b.dataset.lobby] || 0) + (n['f:' + b.dataset.lobby] || 0)})`; });
+  } catch (_) {}
+}, 5000);
+// Im Hintergrund nach 30 s trennen: spart Datenvolumen und Serverzeit
+let away;
+document.addEventListener('visibilitychange', () => { clearTimeout(away); if (document.hidden) away = setTimeout(() => { if (G?.mode === 'online') { onlineStop(); G = null; menu(); } }, 30000); });

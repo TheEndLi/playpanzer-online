@@ -525,6 +525,13 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .lobby > canvas { flex: 0 1 300px; max-width: 100%; height: auto; }
 .lobby > div { flex: 1 1 260px; min-width: 0; }
 @media (max-height: 520px) { .lobby > canvas { flex-basis: 220px; } }
+/* Shop als Lager mit Warenkarten */
+.shop-wrap { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 10px; }
+.shop-wrap > h2, .shop-wrap > .controls-hint { grid-column: 1 / -1; margin: 0; color: #ffc21a; }
+.shop-wrap > :not(h2):not(.controls-hint) { background: linear-gradient(160deg, #3a4430, #1d2218); border: 2px solid #8a7a3a; border-radius: 10px; padding: 12px; box-shadow: 0 4px 0 #0008; }
+/* Handy */
+@media (pointer: coarse) { .btn, .tab-btn, .icon-btn, .lang-btn { min-height: 44px; } input, select { font-size: 16px; } }
+@media (max-width: 600px) { .card { width: 100%; padding: 12px !important; } .tab-btn { padding-left: 8px; padding-right: 8px; } #ovl { padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)) !important; } }
 </style>
 </head>
 <body>
@@ -1961,6 +1968,7 @@ function onlineHtml() {
   const x = ot();
   return `<div class="setting-row"><span>Konto</span><span>${u ? escHtml(u) : 'Nicht angemeldet'}</span></div>
     ${u ? '' : `<div class="controls-hint">${x[7]}</div>`}
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${['ALPHA', 'BRAVO', 'CHARLIE'].map(n => `<button class="btn" style="flex:1" data-lobby="${n}" onclick="pickLobby(this)">${n}<small></small></button>`).join('')}</div>
     <input id="roomCode" maxlength="8" placeholder="Raumcode für Freunde (3–8 Zeichen, optional)" onkeydown="event.stopPropagation()" style="width:100%;padding:12px;font-size:16px">
     ${onlineCard('online', x[0], 'Jeder für sich: Wer zuerst 15 Abschüsse hat, gewinnt.')}
     ${onlineCard('team', '5 vs 5', 'Erobert die Flaggen A, B und C. 300 Punkte gewinnen.')}
@@ -2237,6 +2245,20 @@ function onlineCard(mode, title, text) {
     : tank(55, 30, '#d9a12b') + tank(265, 30, '#b83a2e', -1) + tank(70, 75, '#7d9654') + tank(250, 75, '#3a7fb8', -1) + '<path d="M160 25l8 18 20-6-12 16 16 13-22 1-2 21-10-18-18 10 8-20-18-9 21-4z" fill="#ffae1a"/>';
   return `<button class="btn" data-mode="${mode}" style="width:100%;padding:0;overflow:hidden;text-align:left"><svg viewBox="0 0 320 100" width="100%" style="display:block;max-height:130px;background:#2b3322">${art}</svg><span style="display:block;padding:8px 12px"><b style="font-size:20px">${title}</b><br><small>${text}</small></span></button>`;
 }
+
+// Öffentliche Lobbys: Auswahl füllt den Raumcode, Zahl zeigt die Spieler
+function pickLobby(b) { document.getElementById('roomCode').value = b.dataset.lobby; document.querySelectorAll('[data-lobby]').forEach(x => x.classList.toggle('primary', x === b)); }
+setInterval(async () => {
+  const list = document.querySelectorAll('[data-lobby]');
+  if (!list.length || document.hidden) return;
+  try {
+    const n = await (await fetch(SERVER + '/api/lobbies')).json();
+    list.forEach(b => { b.querySelector('small').textContent = ` (${(n['t:' + b.dataset.lobby] || 0) + (n['f:' + b.dataset.lobby] || 0)})`; });
+  } catch (_) {}
+}, 5000);
+// Im Hintergrund nach 30 s trennen: spart Datenvolumen und Serverzeit
+let away;
+document.addEventListener('visibilitychange', () => { clearTimeout(away); if (document.hidden) away = setTimeout(() => { if (G?.mode === 'online') { onlineStop(); G = null; menu(); } }, 30000); });
 </script>
 <script>
 'use strict';
@@ -3004,7 +3026,7 @@ function modeCard(m, tr) {
     } else if (currentTab === 'slot') {
       body = slotHtml();
     } else if (currentTab === 'shop') {
-      body = shopHtml();
+      body = `<div class="shop-wrap"><h2>🛒 Nachschublager</h2>${shopHtml()}</div>`;
     } else {
       body = `
         <div class="setting-row"><span>${tr.languageLabel}</span><div class="lang-switch">${['de','en','es','fr'].map(l => `<button class="lang-btn ${save.lang===l?'active':''}" data-setlang="${l}">${l.toUpperCase()}</button>`).join('')}</div></div>
@@ -3013,6 +3035,7 @@ function modeCard(m, tr) {
         ${customHtml()}
         <div class="setting-row"><span>Spielstand</span><button class="icon-btn" id="backupBtn">Sichern oder laden</button></div>
         ${isAdmin()?'<div class="setting-row"><span>Entwicklerkonsole</span><button class="icon-btn" id="devBtn">Öffnen</button></div>':''}
+        <div class="setting-row"><span>Rechtliches</span><a class="icon-btn" href="rechtliches.html" target="_blank">Impressum & Datenschutz</a></div>
         <div class="setting-row"><span>Spieltempo</span><button class="icon-btn" id="speedBtn">${({0.55:'Sehr ruhig',0.7:'Ruhig',1:'Schnell'})[save.speed || .7]}</button></div>
         <div class="setting-row"><span>Hintergrundmusik</span><button class="icon-btn" id="musicBtn">${save.music === false ? 'Aus' : 'An'}</button></div>
         <div class="setting-row"><span>${tr.soundLabel}</span><button class="icon-btn" id="setSoundBtn">${save.muted ? tr.soundOff : tr.soundOn}</button></div>

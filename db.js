@@ -7,7 +7,7 @@ async function open() {
   if (process.env.DATABASE_URL) {
     const { Pool } = require('pg');
     const url = process.env.DATABASE_URL;
-    const pool = new Pool({ connectionString: url, ssl: /localhost|127\.0\.0\.1|sslmode=disable/.test(url) ? false : { rejectUnauthorized: false } });
+    const pool = new Pool({ connectionString: url, max: 3, idleTimeoutMillis: 10000, connectionTimeoutMillis: 15000, ssl: /localhost|127\.0\.0\.1|sslmode=disable/.test(url) ? false : { rejectUnauthorized: false } });
     pool.on('error', e => console.error('Datenbank:', e.message));
     run = async (sql, args = []) => { let i = 0; return (await pool.query(sql.replace(/\?/g, () => '$' + ++i), args)).rows; };
   } else {

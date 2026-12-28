@@ -44,7 +44,7 @@
     } else if (currentTab === 'slot') {
       body = slotHtml();
     } else if (currentTab === 'shop') {
-      body = shopHtml();
+      body = `<div class="shop-wrap"><h2>🛒 Nachschublager</h2>${shopHtml()}</div>`;
     } else {
       body = `
         <div class="setting-row"><span>${tr.languageLabel}</span><div class="lang-switch">${['de','en','es','fr'].map(l => `<button class="lang-btn ${save.lang===l?'active':''}" data-setlang="${l}">${l.toUpperCase()}</button>`).join('')}</div></div>
@@ -53,6 +53,7 @@
         ${customHtml()}
         <div class="setting-row"><span>Spielstand</span><button class="icon-btn" id="backupBtn">Sichern oder laden</button></div>
         ${isAdmin()?'<div class="setting-row"><span>Entwicklerkonsole</span><button class="icon-btn" id="devBtn">Öffnen</button></div>':''}
+        <div class="setting-row"><span>Rechtliches</span><a class="icon-btn" href="rechtliches.html" target="_blank">Impressum & Datenschutz</a></div>
         <div class="setting-row"><span>Spieltempo</span><button class="icon-btn" id="speedBtn">${({0.55:'Sehr ruhig',0.7:'Ruhig',1:'Schnell'})[save.speed || .7]}</button></div>
         <div class="setting-row"><span>Hintergrundmusik</span><button class="icon-btn" id="musicBtn">${save.music === false ? 'Aus' : 'An'}</button></div>
         <div class="setting-row"><span>${tr.soundLabel}</span><button class="icon-btn" id="setSoundBtn">${save.muted ? tr.soundOff : tr.soundOn}</button></div>
